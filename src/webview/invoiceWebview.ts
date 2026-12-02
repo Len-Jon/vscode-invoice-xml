@@ -129,6 +129,11 @@ function money(raw: string): string {
   return isNaN(n) ? raw : n.toFixed(2);
 }
 
+function compactDate(raw: string): string {
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? match[1] + match[2] + match[3] : raw.replace(/[^\d]/g, '');
+}
+
 function rate(raw: string): string {
   if (!raw || raw === NONE) {
     return '';
@@ -197,18 +202,24 @@ async function render(xml: string): Promise<void> {
   const issueDate = formatDate(text('IssueTime', taxInfo));
   const total = text('TotalTax-includedAmount', basic);
 
-  // 与参考票样一致：byte 模式（UTF-8）、ECC-L、固定掩码 0、2 模块静区。
-  const qrText =
-    '发票号码:' + invoiceNo +
-    ' 开票日期:' + issueDate +
-    ' 价税合计:' + money(total);
+  // 官方数电票二维码是 8 段式 CSV：01,32,,发票号码,价税合计,YYYYMMDD,,随机码。
+  // XML 不含官方随机码与中心 Logo，末段留空，保证前 7 段与官方票面一致。
+  const qrText = [
+    '01',
+    '32',
+    '',
+    invoiceNo,
+    money(total),
+    compactDate(text('IssueTime', taxInfo)),
+    '',
+    ''
+  ].join(',');
   let qrUrl = '';
   try {
     qrUrl = await QRCode.toDataURL(
       [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
       {
-        errorCorrectionLevel: 'L',
-        maskPattern: 0,
+        errorCorrectionLevel: 'M',
         margin: 2,
         width: 164,
         color: { dark: '#000000', light: '#ffffff' }
