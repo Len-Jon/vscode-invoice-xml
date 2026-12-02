@@ -206,22 +206,6 @@ export function getInvoiceHtml(
   <section class="card parties">
     <h2>购销双方</h2>
     <div class="party">
-      <h3>销售方</h3>
-      <div class="grid">
-        <div class="field"><span>名称</span><strong id="sellerName" class="copyable" title="点击复制">—</strong></div>
-        <div class="field"><span>纳税人识别号</span><strong id="sellerId" class="copyable" title="点击复制">—</strong></div>
-      </div>
-      <details class="party-more">
-        <summary>地址、电话、开户行及账号</summary>
-        <div class="grid">
-          <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
-          <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
-          <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
-          <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
-        </div>
-      </details>
-    </div>
-    <div class="party">
       <h3>购买方</h3>
       <div class="grid">
         <div class="field"><span>名称</span><strong id="buyerName" class="copyable" title="点击复制">—</strong></div>
@@ -234,6 +218,22 @@ export function getInvoiceHtml(
           <div class="field"><span>电话</span><strong id="buyerTel">—</strong></div>
           <div class="field"><span>开户行</span><strong id="buyerBank">—</strong></div>
           <div class="field"><span>账号</span><strong id="buyerAccount">—</strong></div>
+        </div>
+      </details>
+    </div>
+    <div class="party">
+      <h3>销售方</h3>
+      <div class="grid">
+        <div class="field"><span>名称</span><strong id="sellerName" class="copyable" title="点击复制">—</strong></div>
+        <div class="field"><span>纳税人识别号</span><strong id="sellerId" class="copyable" title="点击复制">—</strong></div>
+      </div>
+      <details class="party-more">
+        <summary>地址、电话、开户行及账号</summary>
+        <div class="grid">
+          <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
+          <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
+          <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
+          <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
         </div>
       </details>
     </div>
