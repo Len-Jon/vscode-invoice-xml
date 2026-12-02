@@ -60,15 +60,15 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
 
 ## 打开 EInvoice 时的推荐行为
 
-VS Code 的声明式 `selector` 只能按文件名匹配，无法按 XML 内容筛选。因此扩展在文档打开时读取开头 4 KB，检测 `<EInvoice>` 根标签（含命名空间前缀），再按设置项 `invoiceViewer.recommendOnEInvoice` 处理：
+VS Code 的声明式 `selector` 只能按文件名匹配，无法按 XML 内容筛选。因此扩展在文档打开或重新切回该文档时读取开头 4 KB，检测 `<EInvoice>` 根标签（含命名空间前缀），再按设置项 `invoiceViewer.recommendOnEInvoice` 处理：
 
 | 值 | 行为 |
 |---|---|
-| `prompt`（默认） | 弹出确认框（检测到数电发票，是否使用「数电发票 XML 预览」打开?），点「打开预览」才切换 |
-| `auto` | 检测到后直接切换到本预览器 |
+| `prompt`（默认） | 弹出确认框「检测到数电发票，是否查看预览?」。点「打开预览」切换到预览且此后不再提示；点「不打开」或手动关闭弹窗后也不再提示 |
+| `auto` | 检测到后直接切换到本预览器，此后不再提示 |
 | `off` | 不检测、不推荐 |
 
-同一文档只推荐一次；不含 `<EInvoice>` 的 XML 与其他语言文件不受影响。修改设置：VS Code 设置中搜索 `invoiceViewer.recommendOnEInvoice`，或在 `settings.json` 中写：
+只要该文档仍有预览标签页打开，或你已经选择过「打开预览」/「不打开」（含手动关闭弹窗），就不会再提示；尚未决定且未打开预览时，每次重新回到该 XML 文件都会提示。关闭弹窗不影响手动打开：右键该 XML → **Open With…（打开方式…）** → **数电发票 XML 预览**。不含 `<EInvoice>` 的 XML 与其他语言文件不受影响。修改设置：VS Code 设置中搜索 `invoiceViewer.recommendOnEInvoice`，或在 `settings.json` 中写：
 
 ```json
 {
