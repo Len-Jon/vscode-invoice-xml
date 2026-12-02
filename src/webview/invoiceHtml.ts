@@ -72,7 +72,7 @@ export function getInvoiceHtml(
   .hidden { display: none; }
 
   /* 所有内容共用同一宽度容器，全屏下也保持一致 */
-  .page { max-width: 1080px; margin: 0 auto; }
+  .page { max-width: 1200px; margin: 0 auto; }
   .topbar-wrap, .view-area { width: 100%; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
 
@@ -116,18 +116,23 @@ export function getInvoiceHtml(
   }
   .card {
     border: 1px solid var(--border); border-radius: 8px;
-    background: var(--panel); padding: 16px 18px; margin-bottom: 16px;
+    background: var(--panel); padding: 18px 22px; margin-bottom: 16px;
   }
   .card h2 {
     font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
-    color: var(--muted); font-weight: 600; margin: 0 0 14px;
+    color: var(--muted); font-weight: 600; margin: 0 0 16px;
   }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 20px; }
   /* 基本信息固定一行六列，列宽按内容自适应后均分剩余空间 */
-  .basic-grid { grid-template-columns: repeat(6, minmax(max-content, 1fr)); gap: 12px 16px; }
-  .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .basic-grid { grid-template-columns: repeat(6, minmax(max-content, 1fr)); gap: 18px 20px; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .field span { color: var(--muted); font-size: 11px; }
   .field strong { font-weight: 600; overflow-wrap: anywhere; }
+  .signature-field { grid-column: 1 / -1; }
+  .signature-value {
+    font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
+    line-height: 1.6; word-break: break-all; overflow-wrap: anywhere;
+  }
   /* 购销双方固定两列平分，避免 auto-fit 被跨列标题挤到左侧 */
   .parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
@@ -276,7 +281,7 @@ export function getInvoiceHtml(
       <div class="field"><span>请求开票时间</span><strong id="requestTime">—</strong></div>
       <div class="field"><span>签名时间</span><strong id="signatureTime">—</strong></div>
       <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
-      <div class="field"><span>签名值（截断显示）</span><strong id="signatureValue">—</strong></div>
+      <div class="field signature-field"><span>签名值</span><div id="signatureValue" class="signature-value">—</div></div>
     </div>
   </section>
 </div>

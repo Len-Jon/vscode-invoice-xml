@@ -628,8 +628,7 @@ function renderDetail(
   put('requestTime', text('RequestTime', basic));
   put('signatureTime', text('SignatureTime', signature));
   put('signatureAlgorithm', text('SignatureAlgorithm', signature));
-  const sig = text('SignatureValue', signature);
-  put('signatureValue', sig === NONE ? NONE : sig.substring(0, 32) + '…');
+  put('signatureValue', text('SignatureValue', signature));
 }
 
 async function render(xml: string): Promise<void> {
