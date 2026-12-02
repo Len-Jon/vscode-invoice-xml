@@ -43,14 +43,15 @@ function putCopyable(id: string, value: string): void {
   el.dataset.copy = shown === NONE ? '' : shown;
 }
 
-/** 填入显示文本（带 ¥ / 千分位），同时保存可复制的纯数值。 */
+/** 填入显示数字（带千分位，¥ 由 HTML 单独提供不选中），同时保存可复制的纯数值。 */
 function putMoney(id: string, raw: string): void {
   const el = byId(id);
   if (!el) {
     return;
   }
   const numeric = money(raw);
-  el.textContent = numeric !== NONE ? yuan(raw) : NONE;
+  // yuan() 返回「¥数字」，去掉首字符 ¥，只让数字部分带下划线/可复制
+  el.textContent = numeric !== NONE ? yuan(raw).slice(1) : NONE;
   el.dataset.copy = numeric !== NONE ? numeric : '';
 }
 
