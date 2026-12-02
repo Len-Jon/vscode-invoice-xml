@@ -28,26 +28,6 @@
 
 两种样式底部都可展开查看原始 XML，XML 变更时自动刷新。
 
-## 打开 EInvoice 时的推荐行为
-
-打开含 `<EInvoice>` 的 XML 时，按设置项 `invoiceViewer.recommendOnEInvoice` 处理：
-
-| 值 | 行为 |
-|---|---|
-| `prompt`（默认） | 询问「是否查看预览?」，选择后本文件本次会话不再提示 |
-| `auto` | 直接打开预览 |
-| `off` | 不推荐 |
-
-提示状态**按文件、按本次会话**记录：不同文件互不影响，重启 VS Code 或重新加载窗口后重新激活；随时可用上面的右键菜单手动打开，不受提示状态影响。
-
-修改设置：VS Code 设置中搜索 `invoiceViewer.recommendOnEInvoice`，或在 `settings.json` 中写：
-
-```json
-{
-  "invoiceViewer.recommendOnEInvoice": "auto"
-}
-```
-
 ## 本地开发
 
 ```bash
