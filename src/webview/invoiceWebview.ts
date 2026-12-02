@@ -589,7 +589,7 @@ function renderDetail(
   putMoney('totalWithoutTax', text('TotalAmWithoutTax', basic));
   putMoney('totalTax', text('TotalTaxAm', basic));
   putMoney('totalIncluded', text('TotalTax-includedAmount', basic));
-  put('amountChinese', text('TotalTax-includedAmountInChinese', basic));
+  putCopyable('amountChinese', text('TotalTax-includedAmountInChinese', basic));
 
   const tbody = byId('itemsBody');
   if (tbody) {

@@ -248,7 +248,7 @@ export function getInvoiceHtml(
       <div><span>税额</span><strong id="totalTax" class="copyable" title="点击复制">—</strong></div>
       <div class="grand"><span>价税合计</span><strong id="totalIncluded" class="copyable" title="点击复制">—</strong></div>
     </div>
-    <div class="chinese">大写：<span id="amountChinese">—</span></div>
+    <div class="chinese">大写：<span id="amountChinese" class="copyable" title="点击复制">—</span></div>
   </section>
 
   <section class="card">
