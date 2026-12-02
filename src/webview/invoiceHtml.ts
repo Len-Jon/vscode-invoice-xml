@@ -123,12 +123,23 @@ export function getInvoiceHtml(
     color: var(--muted); font-weight: 600; margin: 0 0 16px;
   }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 20px; }
-  /* 基本信息固定一行六列，列宽按内容自适应后均分剩余空间 */
-  .basic-grid { grid-template-columns: repeat(6, minmax(max-content, 1fr)); gap: 18px 20px; }
+  /* 基本信息：列宽按字段内容自适应，字段之间的空隙平分 */
+  .basic-grid { grid-template-columns: repeat(6, max-content); justify-content: space-between; gap: 18px 20px; }
+  /* 签章区四个字段一行，同样按内容定宽、空隙平分 */
+  .signature-grid { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 14px 20px; }
   .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .field span { color: var(--muted); font-size: 11px; }
   .field strong { font-weight: 600; overflow-wrap: anywhere; }
-  .signature-field { grid-column: 1 / -1; }
+  /* 签名值默认折叠，展开后可点击复制 */
+  .signature-more { margin-top: 14px; }
+  .signature-more > summary {
+    cursor: pointer; color: var(--muted); font-size: 11px;
+    list-style: none; user-select: none; display: inline-block;
+  }
+  .signature-more > summary::-webkit-details-marker { display: none; }
+  .signature-more > summary::before { content: '▸ '; }
+  .signature-more[open] > summary::before { content: '▾ '; }
+  .signature-more > .signature-value { margin-top: 10px; }
   .signature-value {
     font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
     line-height: 1.6; word-break: break-all; overflow-wrap: anywhere;
@@ -137,7 +148,8 @@ export function getInvoiceHtml(
   .parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
   @media (max-width: 760px) {
-    .basic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .basic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; }
+    .signature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; }
     .parties { grid-template-columns: minmax(0, 1fr); }
   }
   .party { border-left: 2px solid var(--accent); padding-left: 14px; }
@@ -276,13 +288,16 @@ export function getInvoiceHtml(
 
   <section class="card">
     <h2>签章与监管</h2>
-    <div class="grid">
+    <div class="signature-grid">
       <div class="field"><span>主管税务机关</span><strong id="taxBureau">—</strong></div>
       <div class="field"><span>请求开票时间</span><strong id="requestTime">—</strong></div>
       <div class="field"><span>签名时间</span><strong id="signatureTime">—</strong></div>
       <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
-      <div class="field signature-field"><span>签名值</span><div id="signatureValue" class="signature-value">—</div></div>
     </div>
+    <details class="signature-more">
+      <summary>签名值（点击展开，可点击复制）</summary>
+      <div id="signatureValue" class="signature-value copyable" title="点击复制">—</div>
+    </details>
   </section>
 </div>
 </div>

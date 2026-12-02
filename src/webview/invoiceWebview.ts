@@ -628,7 +628,7 @@ function renderDetail(
   put('requestTime', text('RequestTime', basic));
   put('signatureTime', text('SignatureTime', signature));
   put('signatureAlgorithm', text('SignatureAlgorithm', signature));
-  put('signatureValue', text('SignatureValue', signature));
+  putCopyable('signatureValue', text('SignatureValue', signature));
 }
 
 async function render(xml: string): Promise<void> {
