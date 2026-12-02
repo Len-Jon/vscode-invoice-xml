@@ -1,0 +1,53 @@
+{
+  "name": "vscode-invoice-xml",
+  "displayName": "数电票 XML 预览",
+  "description": "以自定义编辑器的方式预览数电票（电子发票）XML 文件",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization"
+  ],
+  "keywords": [
+    "xml",
+    "invoice",
+    "数电票",
+    "发票"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onCustomEditor:invoiceViewer.preview"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "invoiceViewer.preview",
+        "displayName": "数电票 XML 预览",
+        "selector": [
+          {
+            "filenamePattern": "*.xml"
+          }
+        ],
+        "priority": "option"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "webpack --mode development",
+    "watch": "webpack --watch --mode development",
+    "package": "webpack --mode production",
+    "typecheck": "tsc --noEmit -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/vscode": "^1.85.0",
+    "ts-loader": "^9.5.1",
+    "typescript": "^5.7.2",
+    "webpack": "^5.97.1",
+    "webpack-cli": "^6.0.1"
+  }
+}

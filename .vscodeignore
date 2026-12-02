@@ -1,0 +1,9 @@
+.vscode/**
+.vscode-test/**
+src/**
+temp/**
+.workbuddy/**
+.gitignore
+tsconfig.json
+webpack.config.js
+**/*.map
