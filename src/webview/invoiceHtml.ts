@@ -71,12 +71,10 @@ export function getInvoiceHtml(
   }
   .hidden { display: none; }
 
-  /* 头部固定在页面最顶部 */
-  .topbar-wrap { max-width: 1080px; margin: 0 auto; }
+  /* 所有内容共用同一宽度容器，全屏下也保持一致 */
+  .page { max-width: 1080px; margin: 0 auto; }
+  .topbar-wrap, .view-area { width: 100%; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
-
-  /* 模拟发票与字段明细共用同一容器宽度 */
-  .view-area { max-width: 1080px; margin: 0 auto; }
 
   /* ── 样式一：官方票面 210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
   .sheet-wrap {
@@ -125,11 +123,18 @@ export function getInvoiceHtml(
     color: var(--muted); font-weight: 600; margin: 0 0 14px;
   }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+  /* 基本信息固定一行六列，列宽按内容自适应后均分剩余空间 */
+  .basic-grid { grid-template-columns: repeat(6, minmax(max-content, 1fr)); gap: 12px 16px; }
   .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .field span { color: var(--muted); font-size: 11px; }
   .field strong { font-weight: 600; overflow-wrap: anywhere; }
-  .parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  /* 购销双方固定两列平分，避免 auto-fit 被跨列标题挤到左侧 */
+  .parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
+  @media (max-width: 760px) {
+    .basic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .parties { grid-template-columns: minmax(0, 1fr); }
+  }
   .party { border-left: 2px solid var(--accent); padding-left: 14px; }
   .party h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
   .party-more { margin-top: 10px; }
@@ -167,6 +172,7 @@ export function getInvoiceHtml(
 </style>
 </head>
 <body data-show-mock="${showMockInvoice ? 'true' : 'false'}">
+<div class="page">
 <div class="topbar-wrap">
 <header class="topbar">
   <h1>xml格式数电发票预览插件</h1>
@@ -197,7 +203,7 @@ export function getInvoiceHtml(
 <div id="detailView" class="wrap">
   <section class="card">
     <h2>基本信息</h2>
-    <div class="grid">
+    <div class="grid basic-grid">
       <div class="field"><span>发票号码</span><strong id="invoiceNumber" class="copyable" title="点击复制">—</strong></div>
       <div class="field"><span>开票日期</span><strong id="issueDate">—</strong></div>
       <div class="field"><span>发票种类</span><strong id="invoiceKind">—</strong></div>
@@ -273,6 +279,7 @@ export function getInvoiceHtml(
       <div class="field"><span>签名值（截断显示）</span><strong id="signatureValue">—</strong></div>
     </div>
   </section>
+</div>
 </div>
 </div>
 
