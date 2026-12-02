@@ -1,6 +1,6 @@
 # vscode-invoice-xml
 
-一个 VS Code 扩展：用 **自定义编辑器（Custom Editor）** 预览数电票 XML 文件。
+一个 VS Code 扩展：用 **自定义编辑器（Custom Editor）** 把数电票 XML 渲染成电子发票票面，并支持导出 PDF。
 
 - `viewType`: `invoiceViewer.preview`
 - `displayName`: 数电票 XML 预览
@@ -13,10 +13,13 @@
 .
 ├── src/
 │   ├── extension.ts                 # 扩展入口，注册 CustomTextEditorProvider
-│   ├── invoiceEditorProvider.ts     # Provider：把 XML 文本 postMessage 给 Webview
+│   ├── invoiceEditorProvider.ts     # Provider：发送 XML、接收并保存 PDF
 │   └── webview/
-│       └── invoiceHtml.ts           # Webview 的 HTML / CSS / 前端脚本
+│       ├── invoiceHtml.ts           # Webview 页面结构与票面 CSS
+│       └── invoiceWebview.ts        # 前端：解析 XML、渲染票面、导出 PDF
 ├── dist/                            # Webpack 打包产物（git 忽略）
+│   ├── extension.js
+│   └── webview/invoiceWebview.js    # 自包含前端 bundle（html2canvas + jsPDF）
 ├── temp/                            # 样本发票（git 忽略）
 ├── .vscode/                         # launch.json / tasks.json
 ├── package.json
@@ -30,8 +33,8 @@
 
 ```bash
 cd vscode-invoice-xml
-npm install          # 安装依赖
-npm run compile      # Webpack 开发模式编译，产物在 dist/extension.js
+npm install          # 安装依赖（含 html2canvas / jsPDF）
+npm run compile      # 先清理 dist，再 Webpack 编译两个 bundle
 npm run watch        # 可选：监听文件变化并自动重新编译
 npm run typecheck    # 可选：仅做 TypeScript 类型检查
 npm run package      # 生产模式打包（发布前 / prepublish 自动执行）
@@ -41,9 +44,15 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
 
 1. 用 VS Code 打开本项目目录。
 2. 按 `F5`（或运行调试配置「运行扩展（Run Extension）」）启动扩展开发宿主。
-3. 在弹出的新窗口中，右键 `temp/` 下的任一示例 XML 文件，选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
+3. 在弹出的**新窗口**（标题带 `[Extension Development Host]`）中，右键 `temp/` 下的任一示例 XML，选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
    也可以在命令面板执行 `View: Reopen Editor With...` 后选择该编辑器。
-4. Webview 会解析 `EInvoice` 结构，展示发票基本信息、购销双方信息、金额合计、项目明细与签章信息；
-   底部可展开查看原始 XML。XML 文本发生变更时预览会自动刷新。
+4. Webview 会把 `EInvoice` 渲染成电子发票票面：票头、发票号码/日期、购销双方、项目明细（含税收分类编码）、价税合计大写/小写、开票人、主管税务机关与电子签章示意区；底部可展开查看原始 XML。XML 变更时票面自动刷新。
+5. 点击票面右上方的 **导出 PDF**：生成 A4 纵向 PDF（多页明细自动分页），弹出保存对话框，默认文件名为同名 `.pdf`。
 
 > `priority` 为 `option`，因此双击 XML 仍默认使用文本编辑器；需要通过「打开方式」选择本预览器。
+
+## 关于导出的 PDF
+
+- 由 `html2canvas` 把票面渲染为高清图像（2 倍像素密度），再由 `jsPDF` 写入 A4 PDF；视觉还原度高，典型样本约 300 KB。
+- 这份 PDF 是**图像型 PDF**，文字不可选中/搜索。若需要可选中文字的 PDF，需要改为服务端或嵌入中文字体的 pdfkit 方案。
+- 票面右下角的「电子签章」是**示意**，不代表真实签章或发票法律效力。

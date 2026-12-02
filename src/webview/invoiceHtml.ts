@@ -1,16 +1,20 @@
 import * as vscode from 'vscode';
 
 /**
- * 生成 Webview 的 HTML。XML 内容不作为字符串拼进 HTML，
- * 而是由 Provider 在运行时通过 postMessage 传入（见 invoiceEditorProvider.ts）。
+ * 生成 Webview 的 HTML 外壳。发票数据通过 postMessage 传入，
+ * 渲染与 PDF 导出逻辑在 dist/webview/invoiceWebview.js 中。
  */
-export function getInvoiceHtml(webview: vscode.Webview, nonce: string): string {
+export function getInvoiceHtml(
+  webview: vscode.Webview,
+  scriptUri: vscode.Uri,
+  nonce: string
+): string {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: ${webview.cspSource}; style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; frame-src ${webview.cspSource} blob: about:; worker-src blob:; font-src data: ${webview.cspSource};">
 <title>数电票 XML 预览</title>
 <style nonce="${nonce}">
   :root {
@@ -19,59 +23,33 @@ export function getInvoiceHtml(webview: vscode.Webview, nonce: string): string {
     --bg: var(--vscode-editor-background);
     --panel: var(--vscode-editorWidget-background, var(--vscode-editor-background));
     --border: var(--vscode-panel-border, rgba(128,128,128,0.35));
-    --accent: var(--vscode-textLink-foreground, #3794ff);
-    --input: var(--vscode-input-background, transparent);
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 20px 24px 40px;
+    margin: 0; padding: 12px 20px 40px;
     color: var(--fg); background: var(--bg);
     font-family: var(--vscode-font-family);
     font-size: var(--vscode-font-size, 13px);
     line-height: 1.5;
   }
-  .wrap { max-width: 1080px; margin: 0 auto; }
-  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-  .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-  h1 { font-size: 20px; font-weight: 650; margin: 4px 0 0; }
-  .badge {
-    display: inline-block; padding: 4px 12px; border-radius: 999px;
-    border: 1px solid var(--accent); color: var(--accent);
-    background: var(--input); white-space: nowrap; font-size: 12px;
+  .toolbar {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 0 12px; margin-bottom: 4px;
+    background: var(--bg);
   }
-  .card {
-    border: 1px solid var(--border); border-radius: 8px;
-    background: var(--panel); padding: 16px 18px; margin-bottom: 16px;
+  .toolbar .hint { color: var(--muted); font-size: 11px; margin-right: auto; }
+  .toolbar button {
+    background: var(--vscode-button-background, #0e639c);
+    color: var(--vscode-button-foreground, #fff);
+    border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer;
+    font-family: inherit; font-size: 12px;
   }
-  .card h2 {
-    font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
-    color: var(--muted); font-weight: 600; margin: 0 0 14px;
-  }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
-  .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .field span { color: var(--muted); font-size: 11px; }
-  .field strong { font-weight: 600; overflow-wrap: anywhere; }
-  .parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
-  .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
-  .party { border-left: 2px solid var(--accent); padding-left: 14px; }
-  .party h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
-  .totals { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 16px; }
-  .totals > div { display: flex; flex-direction: column; gap: 4px; }
-  .totals span { color: var(--muted); font-size: 11px; }
-  .totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
-  .totals .grand strong { color: var(--accent); }
-  .chinese { margin-top: 12px; color: var(--muted); font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
-  td:first-child { min-width: 180px; }
-  .empty { color: var(--muted); text-align: center; }
-  details.card { padding: 0; }
-  details.card summary { cursor: pointer; padding: 14px 18px; color: var(--muted); font-size: 12px; }
-  pre {
-    margin: 0; padding: 14px 18px; border-top: 1px solid var(--border);
-    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto;
-    font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
+  .toolbar button:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
+  .toolbar button:disabled { opacity: .6; cursor: default; }
+  .status {
+    color: var(--muted); font-size: 11px; min-width: 80px; max-width: 220px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .error {
     border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
@@ -79,245 +57,161 @@ export function getInvoiceHtml(webview: vscode.Webview, nonce: string): string {
     padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; overflow-wrap: anywhere;
   }
   .hidden { display: none; }
+  .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
+  .sheet {
+    width: 794px; min-height: 1123px; margin: 0 auto;
+    background: #fff; color: #1b1b1b;
+    padding: 34px 40px 28px;
+    border: 1px solid #b9b9b9;
+    font-family: "PingFang SC", "Microsoft YaHei", "SimSun", sans-serif;
+  }
+  .sheet-top {
+    display: grid; grid-template-columns: 118px 1fr 260px;
+    align-items: center; gap: 10px;
+    border-bottom: 2px solid #9c1c1c; padding-bottom: 12px;
+  }
+  .brand { color: #9c1c1c; font-size: 12px; letter-spacing: .14em; line-height: 1.6; }
+  .sheet h1 { margin: 0; font-size: 23px; font-weight: 700; color: #9c1c1c; text-align: center; letter-spacing: .04em; }
+  .subtitle { text-align: center; font-size: 11px; color: #777; margin-top: 4px; }
+  .meta { font-size: 12px; line-height: 1.9; text-align: right; }
+  .meta strong { font-variant-numeric: tabular-nums; }
+  .parties { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #6f6f6f; margin-top: 14px; }
+  .party-box { padding: 10px 12px; min-width: 0; }
+  .party-box + .party-box { border-left: 1px solid #6f6f6f; }
+  .party-label { color: #9c1c1c; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+  .party-row { display: flex; gap: 8px; font-size: 12px; margin: 3px 0; }
+  .party-row span { color: #666; min-width: 76px; flex: none; }
+  .party-row b { font-weight: 600; overflow-wrap: anywhere; }
+  table.items { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
+  table.items th, table.items td { border: 1px solid #6f6f6f; padding: 7px 6px; text-align: left; vertical-align: top; }
+  table.items th { background: #f7f3f3; color: #7a1f1f; font-weight: 700; white-space: nowrap; }
+  table.items td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .code { display: block; color: #888; font-size: 10px; margin-top: 3px; }
+  .totals {
+    display: flex; justify-content: flex-end; gap: 28px;
+    border: 1px solid #6f6f6f; border-top: none; padding: 8px 12px; font-size: 12px;
+  }
+  .totals b { font-variant-numeric: tabular-nums; }
+  .grand {
+    display: flex; align-items: baseline; gap: 10px;
+    border: 1px solid #6f6f6f; border-top: none; padding: 10px 12px; font-size: 13px;
+  }
+  .grand .label { color: #555; white-space: nowrap; }
+  .grand .cn { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+  .grand .money { color: #9c1c1c; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .footer { position: relative; margin-top: 20px; min-height: 165px; font-size: 12px; line-height: 1.9; }
+  .footer-row { display: flex; gap: 26px; flex-wrap: wrap; }
+  .footer b { font-weight: 600; }
+  .remark { color: #444; }
+  .seal {
+    position: absolute; right: 12px; bottom: 4px;
+    width: 132px; height: 132px; border: 3px double rgba(160, 28, 28, .72); border-radius: 50%;
+    color: rgba(160, 28, 28, .85); text-align: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    transform: rotate(-14deg); font-size: 12px; pointer-events: none;
+  }
+  .seal .seal-name { font-size: 11px; max-width: 110px; line-height: 1.3; overflow-wrap: anywhere; }
+  .seal .seal-text { font-size: 16px; font-weight: 700; margin-top: 6px; letter-spacing: .1em; }
+  .seal .seal-note { font-size: 9px; margin-top: 4px; }
+  details.raw {
+    max-width: 794px; margin: 0 auto; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--panel);
+  }
+  details.raw summary { cursor: pointer; padding: 12px 16px; color: var(--muted); font-size: 12px; }
+  pre {
+    margin: 0; padding: 14px 16px; border-top: 1px solid var(--border);
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto;
+    font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="topbar">
-    <div>
-      <div class="eyebrow">数电票 · XML 预览</div>
-      <h1 id="invoiceTitle">正在读取发票…</h1>
-    </div>
-    <span class="badge" id="typeBadge">—</span>
-  </header>
+<div class="toolbar">
+  <span class="hint">只读预览 · 数据来自 XML · PDF 为票面高清图像</span>
+  <span class="status" id="exportStatus"></span>
+  <button id="exportPdf" type="button">导出 PDF</button>
+</div>
 
-  <div id="errorBox" class="error hidden"></div>
+<div id="errorBox" class="error hidden"></div>
 
-  <section class="card">
-    <h2>基本信息</h2>
-    <div class="grid">
-      <div class="field"><span>发票号码</span><strong id="invoiceNumber">—</strong></div>
-      <div class="field"><span>开票日期</span><strong id="issueDate">—</strong></div>
-      <div class="field"><span>发票种类</span><strong id="invoiceKind">—</strong></div>
-      <div class="field"><span>纳税人类型</span><strong id="taxpayerType">—</strong></div>
-      <div class="field"><span>开具方式</span><strong id="issueMethod">—</strong></div>
-      <div class="field"><span>开票人</span><strong id="drawer">—</strong></div>
-    </div>
-  </section>
-
-  <section class="card parties">
-    <h2>购销双方</h2>
-    <div class="party">
-      <h3>销售方</h3>
-      <div class="grid">
-        <div class="field"><span>名称</span><strong id="sellerName">—</strong></div>
-        <div class="field"><span>纳税人识别号</span><strong id="sellerId">—</strong></div>
-        <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
-        <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
-        <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
-        <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
+<div class="sheet-wrap">
+  <article id="invoiceSheet" class="sheet">
+    <header class="sheet-top">
+      <div class="brand">数 电 票<br>电子发票</div>
+      <div>
+        <h1 id="invoiceTitle">电子发票</h1>
+        <div class="subtitle">全面数字化的电子发票</div>
       </div>
-    </div>
-    <div class="party">
-      <h3>购买方</h3>
-      <div class="grid">
-        <div class="field"><span>名称</span><strong id="buyerName">—</strong></div>
-        <div class="field"><span>纳税人识别号</span><strong id="buyerId">—</strong></div>
-        <div class="field"><span>地址</span><strong id="buyerAddr">—</strong></div>
-        <div class="field"><span>电话</span><strong id="buyerTel">—</strong></div>
-        <div class="field"><span>开户行</span><strong id="buyerBank">—</strong></div>
-        <div class="field"><span>账号</span><strong id="buyerAccount">—</strong></div>
+      <div class="meta">
+        <div>发票号码：<strong id="invoiceNumber">—</strong></div>
+        <div>开票日期：<strong id="issueDate">—</strong></div>
+        <div>发票种类：<strong id="invoiceKind">—</strong></div>
       </div>
-    </div>
-  </section>
+    </header>
 
-  <section class="card">
-    <h2>金额合计</h2>
-    <div class="totals">
-      <div><span>不含税金额</span><strong id="totalWithoutTax">—</strong></div>
-      <div><span>税额</span><strong id="totalTax">—</strong></div>
-      <div class="grand"><span>价税合计</span><strong id="totalIncluded">—</strong></div>
-    </div>
-    <div class="chinese">大写：<span id="amountChinese">—</span></div>
-  </section>
+    <section class="parties">
+      <div class="party-box">
+        <div class="party-label">购买方</div>
+        <div class="party-row"><span>名称</span><b id="buyerName">—</b></div>
+        <div class="party-row"><span>纳税人识别号</span><b id="buyerId">—</b></div>
+        <div class="party-row"><span>地址电话</span><b id="buyerAddrTel">—</b></div>
+        <div class="party-row"><span>开户行及账号</span><b id="buyerBankAccount">—</b></div>
+      </div>
+      <div class="party-box">
+        <div class="party-label">销售方</div>
+        <div class="party-row"><span>名称</span><b id="sellerName">—</b></div>
+        <div class="party-row"><span>纳税人识别号</span><b id="sellerId">—</b></div>
+        <div class="party-row"><span>地址电话</span><b id="sellerAddrTel">—</b></div>
+        <div class="party-row"><span>开户行及账号</span><b id="sellerBankAccount">—</b></div>
+      </div>
+    </section>
 
-  <section class="card">
-    <h2>项目明细</h2>
-    <table>
+    <table class="items">
       <thead>
-        <tr><th>项目名称</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>税率</th><th>税额</th><th>价税合计</th></tr>
+        <tr>
+          <th>项目名称</th><th>单位</th><th>数量</th><th>单价</th>
+          <th>金额</th><th>税率</th><th>税额</th><th>价税合计</th>
+        </tr>
       </thead>
       <tbody id="itemsBody"></tbody>
     </table>
-  </section>
 
-  <section class="card">
-    <h2>签章与监管</h2>
-    <div class="grid">
-      <div class="field"><span>主管税务机关</span><strong id="taxBureau">—</strong></div>
-      <div class="field"><span>请求开票时间</span><strong id="requestTime">—</strong></div>
-      <div class="field"><span>签名时间</span><strong id="signatureTime">—</strong></div>
-      <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
-      <div class="field"><span>签名值（截断显示）</span><strong id="signatureValue">—</strong></div>
+    <div class="totals">
+      <div>合计金额：<b id="totalWithoutTax">—</b></div>
+      <div>合计税额：<b id="totalTax">—</b></div>
     </div>
-  </section>
+    <div class="grand">
+      <span class="label">价税合计（大写）</span>
+      <span class="cn" id="amountChinese">—</span>
+      <span class="label">（小写）</span>
+      <span class="money" id="totalIncluded">—</span>
+    </div>
 
-  <details class="card">
-    <summary>查看原始 XML</summary>
-    <pre id="rawXml"></pre>
-  </details>
+    <footer class="footer">
+      <div class="remark">备注：<span id="remark">—</span></div>
+      <div class="footer-row">
+        <span>开票人：<b id="drawer">—</b></span>
+        <span>复核人：<b id="reviewer">—</b></span>
+        <span>收款人：<b id="payee">—</b></span>
+        <span>纳税人类型：<b id="taxpayerType">—</b></span>
+      </div>
+      <div>主管税务机关：<span id="taxBureau">—</span></div>
+      <div>签名时间：<span id="signatureTime">—</span> · 签名算法：<span id="signatureAlgorithm">—</span></div>
+      <div class="seal" id="seal">
+        <span class="seal-name" id="sealName">—</span>
+        <span class="seal-text">电子签章</span>
+        <span class="seal-note">示意 · 非真实签章</span>
+      </div>
+    </footer>
+  </article>
 </div>
 
-<script nonce="${nonce}">
-(function () {
-  var api = acquireVsCodeApi();
-  var NONE = '—';
-  function byId(id) { return document.getElementById(id); }
-  function put(id, value) {
-    var el = byId(id);
-    if (el) { el.textContent = (value === undefined || value === null || value === '') ? NONE : value; }
-  }
-  function first(tag, root) {
-    var scope = root || document;
-    return scope.getElementsByTagName(tag)[0] || scope.getElementsByTagNameNS('*', tag)[0] || null;
-  }
-  function all(tag, root) {
-    var scope = root || document;
-    var found = scope.getElementsByTagName(tag);
-    if (found.length) { return Array.prototype.slice.call(found); }
-    var ns = scope.getElementsByTagNameNS('*', tag);
-    if (ns.length) { return Array.prototype.slice.call(ns); }
-    return Array.prototype.filter.call(scope.getElementsByTagName('*'), function (el) { return el.localName === tag; });
-  }
-  function text(tag, root) {
-    var el = first(tag, root);
-    return el && el.textContent ? el.textContent.trim() : NONE;
-  }
-  function labelName(tag, root) {
-    var holder = first(tag, root);
-    return holder ? text('LabelName', holder) : NONE;
-  }
-  function money(raw) {
-    var value = String(raw);
-    if (!value || value === NONE) { return NONE; }
-    var n = Number(value);
-    if (!isFinite(n)) { return value; }
-    return '¥' + n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  }
-  function percent(raw) {
-    var value = String(raw);
-    if (!value || value === NONE) { return NONE; }
-    var n = Number(value);
-    if (!isFinite(n)) { return value; }
-    return (n * 100).toFixed(2).replace(/\\.00$/, '') + '%';
-  }
-  function addCell(row, value) {
-    var td = document.createElement('td');
-    td.textContent = (value === undefined || value === null || value === '') ? NONE : value;
-    row.appendChild(td);
-  }
-  function clear(node) {
-    while (node.firstChild) { node.removeChild(node.firstChild); }
-  }
+<details class="raw">
+  <summary>查看原始 XML</summary>
+  <pre id="rawXml"></pre>
+</details>
 
-  function render(xml) {
-    var source = typeof xml === 'string' ? xml : '';
-    byId('errorBox').classList.add('hidden');
-    byId('rawXml').textContent = source.length > 50000 ? source.substring(0, 50000) + '\\n…（已截断）' : source;
-
-    var doc = new DOMParser().parseFromString(source, 'application/xml');
-    var parseError = doc.getElementsByTagName('parsererror')[0];
-    if (parseError || !doc.documentElement) {
-      byId('errorBox').textContent = 'XML 解析失败：' + (parseError ? parseError.textContent.substring(0, 300) : '空文档');
-      byId('errorBox').classList.remove('hidden');
-      return;
-    }
-    if (doc.documentElement.localName !== 'EInvoice') {
-      byId('errorBox').textContent = '该 XML 不是数电票（EInvoice）文档，仅展示原始内容。';
-      byId('errorBox').classList.remove('hidden');
-      return;
-    }
-
-    var root = doc.documentElement;
-    var header = first('Header', root);
-    var data = first('EInvoiceData', root);
-    var taxInfo = first('TaxSupervisionInfo', root);
-    var signature = first('TaxBureauSignature', root);
-    var basic = first('BasicInformation', data);
-    var seller = first('SellerInformation', data);
-    var buyer = first('BuyerInformation', data);
-
-    var eiid = text('EIid', header);
-    var number = text('InvoiceNumber', taxInfo);
-    put('invoiceTitle', '发票号码 ' + (number !== NONE ? number : eiid));
-    var kind = labelName('GeneralOrSpecialVAT', header);
-    put('typeBadge', kind);
-    put('invoiceNumber', number !== NONE ? number : eiid);
-    put('issueDate', text('IssueTime', taxInfo));
-    put('invoiceKind', kind);
-    put('taxpayerType', labelName('TaxpayerType', header));
-    put('issueMethod', text('LabelName', first('UndefinedLabel', header)));
-    put('drawer', text('Drawer', basic));
-
-    put('sellerName', text('SellerName', seller));
-    put('sellerId', text('SellerIdNum', seller));
-    put('sellerAddr', text('SellerAddr', seller));
-    put('sellerTel', text('SellerTelNum', seller));
-    put('sellerBank', text('SellerBankName', seller));
-    put('sellerAccount', text('SellerBankAccNum', seller));
-    put('buyerName', text('BuyerName', buyer));
-    put('buyerId', text('BuyerIdNum', buyer));
-    put('buyerAddr', text('BuyerAddr', buyer));
-    put('buyerTel', text('BuyerTelNum', buyer));
-    put('buyerBank', text('BuyerBankName', buyer));
-    put('buyerAccount', text('BuyerBankAccNum', buyer));
-
-    put('totalWithoutTax', money(text('TotalAmWithoutTax', basic)));
-    put('totalTax', money(text('TotalTaxAm', basic)));
-    put('totalIncluded', money(text('TotalTax-includedAmount', basic)));
-    put('amountChinese', text('TotalTax-includedAmountInChinese', basic));
-
-    var tbody = byId('itemsBody');
-    clear(tbody);
-    var items = all('IssuItemInformation', data);
-    if (!items.length) {
-      var emptyRow = document.createElement('tr');
-      var emptyCell = document.createElement('td');
-      emptyCell.colSpan = 8;
-      emptyCell.className = 'empty';
-      emptyCell.textContent = '暂无明细';
-      emptyRow.appendChild(emptyCell);
-      tbody.appendChild(emptyRow);
-    }
-    items.forEach(function (item) {
-      var row = document.createElement('tr');
-      addCell(row, text('ItemName', item));
-      addCell(row, text('MeaUnits', item));
-      addCell(row, text('Quantity', item));
-      addCell(row, money(text('UnPrice', item)));
-      addCell(row, money(text('Amount', item)));
-      addCell(row, percent(text('TaxRate', item)));
-      addCell(row, money(text('ComTaxAm', item)));
-      addCell(row, money(text('TotaltaxIncludedAmount', item)));
-      tbody.appendChild(row);
-    });
-
-    put('taxBureau', text('TaxBureauName', taxInfo));
-    put('requestTime', text('RequestTime', basic));
-    put('signatureTime', text('SignatureTime', signature));
-    put('signatureAlgorithm', text('SignatureAlgorithm', signature));
-    var sig = text('SignatureValue', signature);
-    put('signatureValue', sig === NONE ? NONE : sig.substring(0, 32) + '…');
-  }
-
-  window.addEventListener('message', function (event) {
-    var message = event.data;
-    if (message && message.type === 'update') { render(message.xml); }
-  });
-
-  api.postMessage({ type: 'ready' });
-})();
-</script>
+<script src="${scriptUri}" nonce="${nonce}"></script>
 </body>
 </html>`;
 }

@@ -37,10 +37,15 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
-    "compile": "webpack --mode development",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "compile": "npm run clean && webpack --mode development",
     "watch": "webpack --watch --mode development",
-    "package": "webpack --mode production",
+    "package": "npm run clean && webpack --mode production",
     "typecheck": "tsc --noEmit -p ./"
+  },
+  "dependencies": {
+    "html2canvas": "^1.4.1",
+    "jspdf": "^2.5.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
