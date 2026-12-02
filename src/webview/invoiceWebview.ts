@@ -163,9 +163,23 @@ function rate(raw: string, empty: string): string {
   return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
 }
 
+// 从官方 OFD（*_ewm.png）中抠出的黄色「税」字，透明背景，仅用于视觉还原。
+const TAX_GLYPH =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADEAAAAxCAYAAABznEEcAAADKElEQVR4nO1ZPWgUQRT+bnPFYCWCIESmEINiIZGINoI22gimEQxIKkVwsBBBUQTTWAgiWMjYxEZQFEUwWIgB8TCNElEUA4IgDgqpBBudwqBsshfm3u3Mzs7u3l3ifbAw8+7N+7n5efPeAH38J9BK/g0YMxyP00o+8uGvBVnWrnQPAMW4UAbtHoAjzT7johbqOMsYW89v8qKSUwDOAxg0yL8BrHGMuc64OO0hewMh3c8a4/RQK8kBnEi+9VnC6D+W9x8NHVMvYw0n+E4JsQGmvLjtMkoruSvvLMSIchpKFeyOjUq+jQ6+ZWglzzhkvjI7jIuxUCd+kv4CgJtEeGz0GOPidZaCFEOupfFpJS8T0gV4om05MS7WWpScRDiOAriTwXOR2HHFV3iR5eQNxsXdpDmRtid0+z4cyiM/6OzO2JzDAN6ifIwyLqY6NRObK5DplNuR5VQ16h3QcbXA2LM+TEHBzsLziXGxlRIZF+d8DEmDVtLLiTKX0xZ0CRFW6Z64lUI7RvoNAJ8J7Sm6hDolMC6OU5pWssUJxsU+9BCiLAat5Db0OCIPnvdYBU4MOFLS3ndCK/nEQv8D4KVW8htWQMQ+mDE7g1rJWcbFTpuAApli8ZnQSt72TBNHCG9PLadxW3aWchUf10oeRi8tJ63kC6M7ncZDiwAAHsT5CePiIc1TCN804+IA+X3SDKh5alSumdhrCGxRSB1xGGtDWl4+T3J6FHKCGPLGQ8aopW0Dva4URuSKzq5Tx+CZSiokDVv6WLUTddL/mHERTIWtQmLhnUFVM6GVnM26CIZAK3kIFSMy2iNGe0eJOh6jU06wpZNmsZ7KuHhXkT7vql4akjeL+Htm3dhxPTXvGe0CiTe5qnoZ2K+VvNSp9HQ53gD4UrLsucqdSHln2LSinNDtkftDjuEDPkyMi7lKimfJy9JXQl5gXGzPGDrvIbslBJgozYkkQTLf8BbBuPDR8bxIDlJ4OTWfay0O1PIuDU+05Ddl7Im4lE/RCDiqJ3wZaX5TyvsEmf4hxkXwJU8vJVfxt84g/wAww7i4ESq3KfxXM2Jafm+Jon300Qe6hn8npTMRiz4ywQAAAABJRU5ErkJggg==';
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
 /**
  * 生成推断版二维码：按官方 8 段式，末段校验位统一填充 FFFF。
- * 视觉上叠加官方样式的白底圆角「税」字 Logo，仅用于展示还原，不代表官方查验码。
+ * 视觉上叠加官方样式的白底圆角 Logo，「税」字取自 OFD 官方二维码原图，
+ * 仅用于展示还原，不代表官方查验码。
  */
 async function makeQr(invoiceNo: string, total: string, issueTime: string): Promise<string> {
   const qrText = [
@@ -209,12 +223,10 @@ async function makeQr(invoiceNo: string, total: string, issueTime: string): Prom
       ctx.arcTo(x, y, x + logo, y, radius);
       ctx.closePath();
       ctx.fill();
-      // 黄色「税」字
-      ctx.fillStyle = '#E8B44A';
-      ctx.font = 'bold ' + Math.round(logo * 0.66) + 'px KaiTi, "Kaiti SC", STKaiti, SimSun, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('税', size / 2, size / 2 + logo * 0.04);
+      // 官方 OFD 抠出的黄色「税」字
+      const glyph = await loadImage(TAX_GLYPH);
+      const glyphSize = Math.round(logo * 0.62);
+      ctx.drawImage(glyph, (size - glyphSize) / 2, (size - glyphSize) / 2, glyphSize, glyphSize);
     }
     return canvas.toDataURL('image/png');
   } catch (_) {
