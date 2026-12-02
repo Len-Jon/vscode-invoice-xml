@@ -29,9 +29,25 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "onCustomEditor:invoiceViewer.preview",
-    "onLanguage:xml"
+    "onLanguage:xml",
+    "onCommand:invoiceViewer.openPreview"
   ],
   "contributes": {
+    "commands": [
+      {
+        "command": "invoiceViewer.openPreview",
+        "title": "用数电发票 XML 预览打开"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "invoiceViewer.openPreview",
+          "when": "resourceExtname == .xml",
+          "group": "navigation"
+        }
+      ]
+    },
     "customEditors": [
       {
         "viewType": "invoiceViewer.preview",

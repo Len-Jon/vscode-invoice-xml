@@ -6,6 +6,7 @@ type Decision = 'accepted' | 'declined';
 
 const SCAN_LIMIT = 4096;
 const EINVOICE_TAG = /<(?:[\w.-]+:)?EInvoice(?=[\s/>])/;
+const OPEN_COMMAND = 'invoiceViewer.openPreview';
 
 /**
  * 扩展入口：注册自定义文本编辑器 Provider，并在打开含 <EInvoice> 的 XML 时推荐本插件。
@@ -35,6 +36,23 @@ export function activate(context: vscode.ExtensionContext): void {
   //   Map 被重建，所有文件都会重新提示。
   const sessionDecisions = new Map<string, Decision>();
   const pending = new Set<string>();
+
+  // 资源管理器右键菜单：把文件 URI 直接交给 openWith 用本插件打开。
+  // 右键主动打开视为已接受，本会话内不再对同一文件提示。
+  context.subscriptions.push(
+    vscode.commands.registerCommand(OPEN_COMMAND, (uri?: vscode.Uri) => {
+      if (!uri) {
+        void vscode.window.showInformationMessage('请在资源管理器中右键一个 XML 文件。');
+        return;
+      }
+      sessionDecisions.set(uri.toString(), 'accepted');
+      void vscode.commands.executeCommand(
+        'vscode.openWith',
+        uri,
+        InvoiceEditorProvider.viewType
+      );
+    })
+  );
 
   const isEInvoiceXml = (document: vscode.TextDocument): boolean => {
     if (document.languageId !== 'xml' && !/\.xml$/i.test(document.fileName)) {
@@ -96,7 +114,8 @@ export function activate(context: vscode.ExtensionContext): void {
     pending.add(uri);
     try {
       const choice = await vscode.window.showInformationMessage(
-        '检测到数电发票，是否查看预览?',
+        '检测到数电发票，是否查看预览?\n' +
+          '不打开也没关系：可在资源管理器右键该 XML，选「用数电发票 XML 预览打开」（或 Open With…）。',
         '打开预览',
         '不打开'
       );
