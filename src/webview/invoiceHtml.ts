@@ -105,6 +105,7 @@ export function getInvoiceHtml(
 <div class="toolbar">
   <span class="hint">只读预览 · 按官方 210×140mm 版式还原 · PDF 为票面高清图像</span>
   <span class="status" id="exportStatus"></span>
+  <button id="pickOfd" type="button">从 OFD 加载二维码</button>
   <button id="exportPdf" type="button">导出 PDF</button>
 </div>
 

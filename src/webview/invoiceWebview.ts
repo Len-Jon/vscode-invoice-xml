@@ -8,6 +8,8 @@ interface InvoiceMessage {
   type?: string;
   xml?: string;
   fileName?: string;
+  dataUrl?: string;
+  source?: string;
 }
 
 interface AddOptions {
@@ -22,6 +24,10 @@ interface AddOptions {
 const api = acquireVsCodeApi();
 const NONE = '—';
 let renderToken = 0;
+/** 官方 OFD 提取的二维码 data URL；非空时优先于代码生成的二维码。 */
+let officialQrUrl = '';
+/** 缓存最近一次 XML，便于二维码异步到达后重绘。 */
+let lastXml = '';
 
 function byId(id: string): HTMLElement | null {
   return document.getElementById(id);
@@ -202,31 +208,34 @@ async function render(xml: string): Promise<void> {
   const issueDate = formatDate(text('IssueTime', taxInfo));
   const total = text('TotalTax-includedAmount', basic);
 
-  // 官方数电票二维码是 8 段式 CSV：01,32,,发票号码,价税合计,YYYYMMDD,,随机码。
-  // XML 不含官方随机码与中心 Logo，末段留空，保证前 7 段与官方票面一致。
-  const qrText = [
-    '01',
-    '32',
-    '',
-    invoiceNo,
-    money(total),
-    compactDate(text('IssueTime', taxInfo)),
-    '',
-    ''
-  ].join(',');
-  let qrUrl = '';
-  try {
-    qrUrl = await QRCode.toDataURL(
-      [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
-      {
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        width: 164,
-        color: { dark: '#000000', light: '#ffffff' }
-      }
-    );
-  } catch (_) {
-    qrUrl = '';
+  // 优先使用 OFD 中提取的官方二维码原图（含中心“税”字 Logo）。
+  // 未提供 OFD 时回退到代码生成的 8 段式二维码：
+  // 01,32,,发票号码,价税合计,YYYYMMDD,,随机码（XML 不含随机码，末段留空）。
+  let qrUrl = officialQrUrl;
+  if (!qrUrl) {
+    const qrText = [
+      '01',
+      '32',
+      '',
+      invoiceNo,
+      money(total),
+      compactDate(text('IssueTime', taxInfo)),
+      '',
+      ''
+    ].join(',');
+    try {
+      qrUrl = await QRCode.toDataURL(
+        [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
+        {
+          errorCorrectionLevel: 'M',
+          margin: 2,
+          width: 164,
+          color: { dark: '#000000', light: '#ffffff' }
+        }
+      );
+    } catch (_) {
+      qrUrl = '';
+    }
   }
   if (token !== renderToken) {
     return;
@@ -546,7 +555,16 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
     return;
   }
   if (message.type === 'update') {
-    void render(message.xml || '');
+    lastXml = message.xml || '';
+    void render(lastXml);
+  } else if (message.type === 'qrImage') {
+    officialQrUrl = typeof message.dataUrl === 'string' ? message.dataUrl : '';
+    if (officialQrUrl) {
+      setStatus('官方二维码已加载');
+    }
+    if (lastXml) {
+      void render(lastXml);
+    }
   } else if (message.type === 'exportSaved') {
     setStatus('已保存 ' + (message.fileName || 'PDF'));
   }
@@ -554,6 +572,10 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
 
 byId('exportPdf')?.addEventListener('click', () => {
   void exportPdf();
+});
+
+byId('pickOfd')?.addEventListener('click', () => {
+  api.postMessage({ type: 'pickOfd' });
 });
 
 api.postMessage({ type: 'ready' });

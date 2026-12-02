@@ -1,6 +1,13 @@
 import * as crypto from 'crypto';
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import {
+  extractQrFromBuffer,
+  extractQrFromOfd,
+  findMatchingOfd,
+  parseInvoiceNumber
+} from './ofdQr';
 import { getInvoiceHtml } from './webview/invoiceHtml';
 
 interface InvoiceMessage {
@@ -42,6 +49,20 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
       nonce
     );
 
+    // 自动在 XML 同目录查找匹配发票号的 OFD，提取官方二维码原图。
+    // 找不到也不影响渲染——Webview 会回退到代码生成的二维码。
+    const postQr = async (): Promise<void> => {
+      const xml = document.getText();
+      const invoiceNumber = parseInvoiceNumber(xml);
+      const ofdPath = await findMatchingOfd(document.uri.fsPath, invoiceNumber);
+      const result = ofdPath ? await extractQrFromOfd(ofdPath) : null;
+      webviewPanel.webview.postMessage({
+        type: 'qrImage',
+        dataUrl: result ? result.dataUrl : '',
+        source: result ? result.fileName : ''
+      });
+    };
+
     const postXml = (): void => {
       webviewPanel.webview.postMessage({
         type: 'update',
@@ -61,6 +82,11 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
       async (message: InvoiceMessage) => {
         if (message && message.type === 'ready') {
           postXml();
+          await postQr();
+          return;
+        }
+        if (message && message.type === 'pickOfd') {
+          await this.pickOfd(webviewPanel.webview);
           return;
         }
         if (message && message.type === 'exportPdf' && typeof message.data === 'string') {
@@ -75,6 +101,36 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
     });
 
     postXml();
+    void postQr();
+  }
+
+  /** 让用户手动选择 OFD 文件，提取其中的官方二维码原图。 */
+  private async pickOfd(webview: vscode.Webview): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: true,
+      canSelectMany: false,
+      filters: { OFD: ['ofd'] },
+      title: '选择数电票 OFD 文件（用于提取官方二维码）'
+    });
+    if (!picked || !picked.length) {
+      return;
+    }
+    const uri = picked[0];
+    let result: Awaited<ReturnType<typeof extractQrFromOfd>> = null;
+    try {
+      const bytes = await fs.readFile(uri.fsPath);
+      result = await extractQrFromBuffer(bytes, path.basename(uri.fsPath));
+    } catch (_) {
+      result = null;
+    }
+    webview.postMessage({
+      type: 'qrImage',
+      dataUrl: result ? result.dataUrl : '',
+      source: result ? result.fileName : ''
+    });
+    if (!result) {
+      vscode.window.showWarningMessage('该 OFD 中未找到二维码图片（*_ewm.png）。');
+    }
   }
 
   private async savePdf(
