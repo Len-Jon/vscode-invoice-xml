@@ -16,7 +16,7 @@ export function getInvoiceHtml(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: ${webview.cspSource}; style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; font-src data: ${webview.cspSource};">
-<title>数电发票 XML 预览</title>
+<title>xml格式数电发票预览插件</title>
 <style nonce="${nonce}">
   :root {
     --fg: var(--vscode-editor-foreground);
@@ -156,6 +156,8 @@ export function getInvoiceHtml(
     max-width: 794px; margin: 0 auto; border: 1px solid var(--border);
     border-radius: 8px; background: var(--panel);
   }
+  /* 明细样式板块更宽（1080px），原始 XML 区域跟随当前样式对齐 */
+  details.raw.wide { max-width: 1080px; }
   details.raw summary { cursor: pointer; padding: 12px 16px; color: var(--muted); font-size: 12px; }
   pre {
     margin: 0; padding: 14px 16px; border-top: 1px solid var(--border);

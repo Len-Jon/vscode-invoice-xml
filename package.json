@@ -1,7 +1,7 @@
 {
   "name": "vscode-invoice-xml",
-  "displayName": "数电发票 XML 预览",
-  "description": "以自定义编辑器的方式预览数电发票（电子发票）XML 文件；仅本地渲染展示，不做校验",
+  "displayName": "xml格式数电发票预览插件",
+  "description": "以自定义编辑器的方式预览 xml 格式数电发票（电子发票）文件；仅本地渲染展示，不做校验",
   "version": "0.0.1",
   "publisher": "Len-Jon",
   "author": "Len-Jon",
@@ -36,7 +36,7 @@
     "commands": [
       {
         "command": "invoiceViewer.openPreview",
-        "title": "用数电发票 XML 预览打开"
+        "title": "数电发票预览"
       }
     ],
     "menus": {
@@ -46,12 +46,19 @@
           "when": "resourceExtname == .xml",
           "group": "navigation"
         }
+      ],
+      "editor/context": [
+        {
+          "command": "invoiceViewer.openPreview",
+          "when": "editorLangId == xml",
+          "group": "navigation"
+        }
       ]
     },
     "customEditors": [
       {
         "viewType": "invoiceViewer.preview",
-        "displayName": "数电发票 XML 预览",
+        "displayName": "数电发票预览",
         "selector": [
           {
             "filenamePattern": "*.xml"
@@ -61,7 +68,7 @@
       }
     ],
     "configuration": {
-      "title": "数电发票 XML 预览",
+      "title": "xml格式数电发票预览插件",
       "properties": {
         "invoiceViewer.recommendOnEInvoice": {
           "type": "string",
@@ -76,7 +83,7 @@
             "不检测、不推荐"
           ],
           "default": "prompt",
-          "description": "打开包含 <EInvoice> 标签的 XML 时，是否推荐使用「数电发票 XML 预览」打开。"
+          "description": "打开包含 <EInvoice> 标签的 XML 时，是否推荐使用「数电发票预览」打开。"
         }
       }
     }

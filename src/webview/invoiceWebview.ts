@@ -727,6 +727,8 @@ function toggleStyle(): void {
   if (button) {
     button.textContent = detailShown ? '切换为票面样式' : '切换展示样式';
   }
+  // 原始 XML 区域跟随当前样式的板块宽度对齐。
+  document.querySelector('details.raw')?.classList.toggle('wide', detailShown);
 }
 
 window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {

@@ -37,12 +37,12 @@ export function activate(context: vscode.ExtensionContext): void {
   const sessionDecisions = new Map<string, Decision>();
   const pending = new Set<string>();
 
-  // 资源管理器右键菜单：把文件 URI 直接交给 openWith 用本插件打开。
+  // 资源管理器 / 编辑器右键菜单：把文件 URI 直接交给 openWith 用本插件打开。
   // 右键主动打开视为已接受，本会话内不再对同一文件提示。
   context.subscriptions.push(
     vscode.commands.registerCommand(OPEN_COMMAND, (uri?: vscode.Uri) => {
       if (!uri) {
-        void vscode.window.showInformationMessage('请在资源管理器中右键一个 XML 文件。');
+        void vscode.window.showInformationMessage('请在一个 XML 文件或其编辑器中右键。');
         return;
       }
       sessionDecisions.set(uri.toString(), 'accepted');
@@ -114,8 +114,7 @@ export function activate(context: vscode.ExtensionContext): void {
     pending.add(uri);
     try {
       const choice = await vscode.window.showInformationMessage(
-        '检测到数电发票，是否查看预览?\n' +
-          '不打开也没关系：可在资源管理器右键该 XML，选「用数电发票 XML 预览打开」（或 Open With…）。',
+        '检测到数电发票，是否查看预览?',
         '打开预览',
         '不打开'
       );
