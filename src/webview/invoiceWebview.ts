@@ -564,7 +564,6 @@ function renderDetail(
   const invoiceNo = number !== NONE ? number : eiid;
   const kind = labelName('GeneralOrSpecialVAT', header);
 
-  put('invoiceTitle', '发票预览');
   put('typeBadge', kind);
   putCopyable('invoiceNumber', invoiceNo);
   put('issueDate', text('IssueTime', taxInfo));
@@ -640,14 +639,6 @@ async function render(xml: string): Promise<void> {
   if (errorBox) {
     errorBox.classList.add('hidden');
   }
-  const rawHolder = byId('rawXml');
-  if (rawHolder) {
-    rawHolder.textContent =
-      source.length > 50000
-        ? source.substring(0, 50000) + '\n…（已截断）'
-        : source;
-  }
-
   const paper = byId('invoiceSheet');
   if (!paper) {
     return;
@@ -712,23 +703,20 @@ document.querySelectorAll<HTMLElement>('.copyable').forEach((el) => {
   });
 });
 
-let detailShown = false;
+let detailShown = document.body.dataset.defaultStyle === 'detail';
+function applyStyle(): void {
+  byId('invoiceView')?.classList.toggle('hidden', detailShown);
+  byId('detailView')?.classList.toggle('hidden', !detailShown);
+  const button = byId('toggleStyle');
+  if (button) {
+    button.textContent = detailShown ? '当前为明细样式' : '当前为票面样式';
+  }
+}
+applyStyle();
+
 function toggleStyle(): void {
   detailShown = !detailShown;
-  const invoiceView = byId('invoiceView');
-  const detailView = byId('detailView');
-  const button = byId('toggleStyle') as HTMLButtonElement | null;
-  if (invoiceView) {
-    invoiceView.classList.toggle('hidden', detailShown);
-  }
-  if (detailView) {
-    detailView.classList.toggle('hidden', !detailShown);
-  }
-  if (button) {
-    button.textContent = detailShown ? '切换为票面样式' : '切换展示样式';
-  }
-  // 原始 XML 区域跟随当前样式的板块宽度对齐。
-  document.querySelector('details.raw')?.classList.toggle('wide', detailShown);
+  applyStyle();
 }
 
 window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {

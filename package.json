@@ -84,6 +84,19 @@
           ],
           "default": "prompt",
           "description": "打开包含 <EInvoice> 标签的 XML 时，是否推荐使用「数电发票预览」打开。"
+        },
+        "invoiceViewer.defaultStyle": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "detail"
+          ],
+          "enumDescriptions": [
+            "票面样式（官方版式还原）",
+            "明细样式（字段卡片）"
+          ],
+          "default": "invoice",
+          "description": "打开预览时默认使用的展示样式，切换按钮仍可在两种样式间切换。"
         }
       }
     }

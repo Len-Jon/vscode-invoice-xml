@@ -8,7 +8,8 @@ import * as vscode from 'vscode';
 export function getInvoiceHtml(
   webview: vscode.Webview,
   scriptUri: vscode.Uri,
-  nonce: string
+  nonce: string,
+  defaultStyle: string
 ): string {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -69,10 +70,13 @@ export function getInvoiceHtml(
   }
   .hidden { display: none; }
 
+  /* 两种样式共用同一容器宽度，切换时左右边界不跳动 */
+  .view-area { max-width: 1080px; margin: 0 auto; }
+
   /* ── 样式一：官方票面 210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
   .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
   .invoice {
-    position: relative; width: 794px; height: 529px; margin: 0 auto;
+    position: relative; width: 100%; height: auto; aspect-ratio: 210 / 140;
     background: #fff; color: var(--ink);
     font-family: KaiTi, "Kaiti SC", STKaiti, "楷体", serif;
     container-type: inline-size;
@@ -95,10 +99,9 @@ export function getInvoiceHtml(
   .fs-seal { font-size: 1.0cqw; }
 
   /* ── 样式二：字段明细卡片（首次提交版本） ── */
-  .wrap { max-width: 1080px; margin: 0 auto; }
-  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-  .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-  .topbar h1 { font-size: 20px; font-weight: 650; margin: 4px 0 0; }
+  .wrap { width: 100%; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .topbar h1 { font-size: 20px; font-weight: 650; margin: 0; }
   .badge {
     display: inline-block; padding: 4px 12px; border-radius: 999px;
     border: 1px solid var(--accent); color: var(--accent);
@@ -152,31 +155,25 @@ export function getInvoiceHtml(
   td:first-child { min-width: 180px; }
   .empty { color: var(--muted); text-align: center; }
 
-  details.raw {
-    max-width: 794px; margin: 0 auto; border: 1px solid var(--border);
-    border-radius: 8px; background: var(--panel);
-  }
-  /* 明细样式板块更宽（1080px），原始 XML 区域跟随当前样式对齐 */
-  details.raw.wide { max-width: 1080px; }
-  details.raw summary { cursor: pointer; padding: 12px 16px; color: var(--muted); font-size: 12px; }
-  pre {
-    margin: 0; padding: 14px 16px; border-top: 1px solid var(--border);
-    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 420px; overflow: auto;
-    font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
-  }
 </style>
 </head>
-<body>
+<body data-default-style="${defaultStyle === 'detail' ? 'detail' : 'invoice'}">
 <div class="toolbar">
   <div class="notice">
     <strong>仅供展示核对，不能作为报销或记账凭证。</strong>
     二维码为依据 XML 内容推断生成，校验位统一填充 <code>FFFF</code>，
     并非税务部门签发的查验码，扫描或在线验证可能失败。
   </div>
-  <button id="toggleStyle" type="button">切换展示样式</button>
+  <button id="toggleStyle" type="button">当前为票面样式</button>
 </div>
 
 <div id="errorBox" class="error hidden"></div>
+
+<div class="view-area">
+<header class="topbar">
+  <h1>xml格式数电发票预览插件</h1>
+  <span class="badge" id="typeBadge">—</span>
+</header>
 
 <!-- 样式一：官方票面 -->
 <div id="invoiceView" class="sheet-wrap">
@@ -185,14 +182,6 @@ export function getInvoiceHtml(
 
 <!-- 样式二：字段明细卡片（首次提交版本） -->
 <div id="detailView" class="wrap hidden">
-  <header class="topbar">
-    <div>
-      <div class="eyebrow">数电发票 · XML 预览</div>
-      <h1 id="invoiceTitle">正在读取发票…</h1>
-    </div>
-    <span class="badge" id="typeBadge">—</span>
-  </header>
-
   <section class="card">
     <h2>基本信息</h2>
     <div class="grid">
@@ -272,11 +261,7 @@ export function getInvoiceHtml(
     </div>
   </section>
 </div>
-
-<details class="raw">
-  <summary>查看原始 XML</summary>
-  <pre id="rawXml"></pre>
-</details>
+</div>
 
 <div id="copyToast" class="copy-toast hidden">已复制</div>
 

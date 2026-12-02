@@ -35,10 +35,14 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
       'invoiceWebview.js'
     );
     const nonce = crypto.randomBytes(16).toString('base64');
+    const defaultStyle = vscode.workspace
+      .getConfiguration('invoiceViewer')
+      .get<string>('defaultStyle', 'invoice');
     webviewPanel.webview.html = getInvoiceHtml(
       webviewPanel.webview,
       webviewPanel.webview.asWebviewUri(scriptUri),
-      nonce
+      nonce,
+      defaultStyle
     );
 
     const postXml = (): void => {
