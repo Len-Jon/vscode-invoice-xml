@@ -49,6 +49,7 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
 2. 按 `F5`（或运行调试配置「运行扩展（Run Extension）」）启动扩展开发宿主。
 3. 在弹出的**新窗口**（标题带 `[Extension Development Host]`）中，右键 `temp/` 下的任一示例 XML，选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
    也可以在命令面板执行 `View: Reopen Editor With...` 后选择该编辑器。
+   - 此外，扩展会在打开 XML 时读取开头内容：若发现 `<EInvoice>` 根标签，会按设置推荐用本插件打开（见下方「打开 EInvoice 时的推荐行为」）。
 4. 页面顶部有**醒目警示条**（与切换按钮并排），说明仅供展示核对、二维码为推断生成且校验位统一填充 `FFFF`、在线验证可能失败。
 5. Webview 提供**两种展示样式**，点顶部 **切换展示样式** 按钮互相切换：
    - **票面样式**（默认）：按官方 210×140mm 版式把 `EInvoice` 还原成票样——红色细线、监制章与税务机关、竖排购销方标签、项目明细、价税合计大写/小写、备注、开票人。
@@ -56,7 +57,25 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
    - 两种方式底部都可展开查看原始 XML；XML 变更时自动刷新。
 6. **二维码**：依据 XML 内容按官方 8 段式 `01,32,,发票号码,价税合计,YYYYMMDD,,FFFF` 推断生成，**末段校验位统一填 `FFFF`**；视觉上叠加官方样式的白底圆角 Logo，其中黄色「税」字取自官方 OFD 中的二维码原图（作为内置资源，无需运行时提供 OFD）。这只是视觉还原，并非税务部门签发的查验码，扫描/在线验证可能失败。
 
-> `priority` 为 `option`，因此双击 XML 仍默认使用文本编辑器；需要通过「打开方式」选择本预览器。
+> `priority` 为 `option`，因此双击 XML 仍默认使用文本编辑器；可通过「打开方式」选择本预览器，或开启下面的自动推荐。
+
+## 打开 EInvoice 时的推荐行为
+
+VS Code 的声明式 `selector` 只能按文件名匹配，无法按 XML 内容筛选。因此扩展在文档打开时读取开头 4 KB，检测 `<EInvoice>` 根标签（含命名空间前缀），再按设置项 `invoiceViewer.recommendOnEInvoice` 处理：
+
+| 值 | 行为 |
+|---|---|
+| `prompt`（默认） | 弹出确认框「检测到数电票 XML，是否使用本插件打开？」，点「打开预览」才切换 |
+| `auto` | 检测到后直接切换到本预览器 |
+| `off` | 不检测、不推荐 |
+
+同一文档只推荐一次；不含 `<EInvoice>` 的 XML 与其他语言文件不受影响。修改设置：VS Code 设置中搜索 `invoiceViewer.recommendOnEInvoice`，或在 `settings.json` 中写：
+
+```json
+{
+  "invoiceViewer.recommendOnEInvoice": "auto"
+}
+```
 
 ## 关于凭证与验证
 

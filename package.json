@@ -28,7 +28,8 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "onCustomEditor:invoiceViewer.preview"
+    "onCustomEditor:invoiceViewer.preview",
+    "onLanguage:xml"
   ],
   "contributes": {
     "customEditors": [
@@ -42,7 +43,27 @@
         ],
         "priority": "option"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "数电票 XML 预览",
+      "properties": {
+        "invoiceViewer.recommendOnEInvoice": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "auto",
+            "off"
+          ],
+          "enumDescriptions": [
+            "检测到 EInvoice XML 时询问是否用本插件打开（默认）",
+            "检测到 EInvoice XML 时自动用本插件打开",
+            "不检测、不推荐"
+          ],
+          "default": "prompt",
+          "description": "打开包含 <EInvoice> 标签的 XML 时，是否推荐使用「数电票 XML 预览」打开。"
+        }
+      }
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
