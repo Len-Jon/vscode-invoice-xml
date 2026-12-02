@@ -293,7 +293,7 @@ export function getInvoiceHtml(
       <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
     </div>
     <details class="signature-more">
-      <summary>签名值</summary>
+      <summary>签名值（点击展开）</summary>
       <div id="signatureValue" class="signature-value copyable" title="点击复制">—</div>
     </details>
   </section>
