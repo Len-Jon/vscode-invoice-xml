@@ -2,7 +2,7 @@
   "name": "vscode-invoice-xml",
   "displayName": "xml格式数电发票预览插件",
   "description": "以自定义编辑器的方式预览 xml 格式数电发票（电子发票）文件；仅本地渲染展示，不做校验",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "publisher": "Len-Jon",
   "author": "Len-Jon",
   "license": "MIT",

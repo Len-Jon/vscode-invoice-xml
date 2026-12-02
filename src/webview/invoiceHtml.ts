@@ -163,8 +163,10 @@ export function getInvoiceHtml(
   .party-more > .grid { margin-top: 10px; }
   .totals { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 16px; }
   .totals > div { display: flex; flex-direction: column; gap: 4px; }
-  .totals span { color: var(--muted); font-size: 11px; }
+  .totals > div > span { color: var(--muted); font-size: 11px; }
   .totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+  /* 金额数字放在 strong 内的 span 里，勿被上面的标签规则压成 11px */
+  .totals strong .copyable { color: inherit; font-size: inherit; }
   .totals .grand strong { color: var(--accent); }
   .copyable {
     cursor: pointer; width: fit-content;
