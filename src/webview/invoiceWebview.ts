@@ -170,7 +170,10 @@ function rate(raw: string): string {
   return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
 }
 
-/** 生成推断版二维码：末段校验位统一填充 FFFF，不代表官方查验码。 */
+/**
+ * 生成推断版二维码：按官方 8 段式，末段校验位统一填充 FFFF。
+ * 视觉上叠加官方样式的白底圆角「税」字 Logo，仅用于展示还原，不代表官方查验码。
+ */
 async function makeQr(invoiceNo: string, total: string, issueTime: string): Promise<string> {
   const qrText = [
     '01',
@@ -183,15 +186,44 @@ async function makeQr(invoiceNo: string, total: string, issueTime: string): Prom
     'FFFF'
   ].join(',');
   try {
-    return await QRCode.toDataURL(
+    const size = 300;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    await QRCode.toCanvas(
+      canvas,
       [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
       {
         errorCorrectionLevel: 'M',
         margin: 2,
-        width: 164,
+        width: size,
         color: { dark: '#000000', light: '#ffffff' }
       }
     );
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      // 中心白底圆角方块
+      const logo = Math.round(size * 0.24);
+      const x = (size - logo) / 2;
+      const y = (size - logo) / 2;
+      const radius = Math.round(logo * 0.1);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + logo, y, x + logo, y + logo, radius);
+      ctx.arcTo(x + logo, y + logo, x, y + logo, radius);
+      ctx.arcTo(x, y + logo, x, y, radius);
+      ctx.arcTo(x, y, x + logo, y, radius);
+      ctx.closePath();
+      ctx.fill();
+      // 黄色「税」字
+      ctx.fillStyle = '#E8B44A';
+      ctx.font = 'bold ' + Math.round(logo * 0.66) + 'px KaiTi, "Kaiti SC", STKaiti, SimSun, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('税', size / 2, size / 2 + logo * 0.04);
+    }
+    return canvas.toDataURL('image/png');
   } catch (_) {
     return '';
   }
