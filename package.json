@@ -4,6 +4,7 @@
   "description": "以自定义编辑器的方式预览数电票（电子发票）XML 文件",
   "version": "0.0.1",
   "publisher": "local",
+  "author": "wqb",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"

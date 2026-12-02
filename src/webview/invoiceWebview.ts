@@ -120,8 +120,13 @@ function fitText(node: HTMLElement, left: number, maxRight: number): void {
 function formatDate(raw: string): string {
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match
-    ? match[1] + '年' + Number(match[2]) + '月' + Number(match[3]) + '日'
+    ? match[1] + '年' + match[2] + '月' + match[3] + '日'
     : raw;
+}
+
+function money(raw: string): string {
+  const n = parseFloat(raw);
+  return isNaN(n) ? raw : n.toFixed(2);
 }
 
 function rate(raw: string): string {
@@ -189,14 +194,26 @@ async function render(xml: string): Promise<void> {
   const kind = labelName('GeneralOrSpecialVAT', header);
   const invoiceNo = number !== NONE ? number : eiid;
   const bureau = text('TaxBureauName', taxInfo).replace(/^国家税务总局/, '');
+  const issueDate = formatDate(text('IssueTime', taxInfo));
+  const total = text('TotalTax-includedAmount', basic);
 
+  // 与参考票样一致：byte 模式（UTF-8）、ECC-L、固定掩码 0、2 模块静区。
+  const qrText =
+    '发票号码:' + invoiceNo +
+    ' 开票日期:' + issueDate +
+    ' 价税合计:' + money(total);
   let qrUrl = '';
   try {
-    qrUrl = await QRCode.toDataURL(invoiceNo, {
-      margin: 0,
-      width: 160,
-      color: { dark: '#000000', light: '#ffffff' }
-    });
+    qrUrl = await QRCode.toDataURL(
+      [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
+      {
+        errorCorrectionLevel: 'L',
+        maskPattern: 0,
+        margin: 2,
+        width: 164,
+        color: { dark: '#000000', light: '#ffffff' }
+      }
+    );
   } catch (_) {
     qrUrl = '';
   }
@@ -253,7 +270,7 @@ async function render(xml: string): Promise<void> {
     cls: 'num fs-body',
     left: 80.95,
     top: 12.57,
-    text: formatDate(text('IssueTime', taxInfo))
+    text: issueDate
   });
 
   [21.43, 88.57, 37.14, 68.57, 74.29].forEach((top) =>
