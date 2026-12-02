@@ -194,7 +194,7 @@ export function getInvoiceHtml(
   <section class="card">
     <h2>基本信息</h2>
     <div class="grid">
-      <div class="field"><span>发票号码</span><strong id="invoiceNumber">—</strong></div>
+      <div class="field"><span>发票号码</span><strong id="invoiceNumber" class="copyable" title="点击复制">—</strong></div>
       <div class="field"><span>开票日期</span><strong id="issueDate">—</strong></div>
       <div class="field"><span>发票种类</span><strong id="invoiceKind">—</strong></div>
       <div class="field"><span>纳税人类型</span><strong id="taxpayerType">—</strong></div>
@@ -208,8 +208,8 @@ export function getInvoiceHtml(
     <div class="party">
       <h3>销售方</h3>
       <div class="grid">
-        <div class="field"><span>名称</span><strong id="sellerName">—</strong></div>
-        <div class="field"><span>纳税人识别号</span><strong id="sellerId">—</strong></div>
+        <div class="field"><span>名称</span><strong id="sellerName" class="copyable" title="点击复制">—</strong></div>
+        <div class="field"><span>纳税人识别号</span><strong id="sellerId" class="copyable" title="点击复制">—</strong></div>
       </div>
       <details class="party-more">
         <summary>地址、电话、开户行及账号</summary>
@@ -224,8 +224,8 @@ export function getInvoiceHtml(
     <div class="party">
       <h3>购买方</h3>
       <div class="grid">
-        <div class="field"><span>名称</span><strong id="buyerName">—</strong></div>
-        <div class="field"><span>纳税人识别号</span><strong id="buyerId">—</strong></div>
+        <div class="field"><span>名称</span><strong id="buyerName" class="copyable" title="点击复制">—</strong></div>
+        <div class="field"><span>纳税人识别号</span><strong id="buyerId" class="copyable" title="点击复制">—</strong></div>
       </div>
       <details class="party-more">
         <summary>地址、电话、开户行及账号</summary>

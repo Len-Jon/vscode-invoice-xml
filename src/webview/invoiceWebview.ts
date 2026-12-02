@@ -32,6 +32,17 @@ function put(id: string, value: string): void {
   }
 }
 
+/** 填入文本并保存副本用于点击复制（发票号码、名称、纳税人识别号等）。 */
+function putCopyable(id: string, value: string): void {
+  const el = byId(id);
+  if (!el) {
+    return;
+  }
+  const shown = value && value !== NONE ? value : NONE;
+  el.textContent = shown;
+  el.dataset.copy = shown === NONE ? '' : shown;
+}
+
 /** 填入显示文本（带 ¥ / 千分位），同时保存可复制的纯数值。 */
 function putMoney(id: string, raw: string): void {
   const el = byId(id);
@@ -553,23 +564,23 @@ function renderDetail(
   const invoiceNo = number !== NONE ? number : eiid;
   const kind = labelName('GeneralOrSpecialVAT', header);
 
-  put('invoiceTitle', '发票号码 ' + invoiceNo);
+  put('invoiceTitle', '发票预览');
   put('typeBadge', kind);
-  put('invoiceNumber', invoiceNo);
+  putCopyable('invoiceNumber', invoiceNo);
   put('issueDate', text('IssueTime', taxInfo));
   put('invoiceKind', kind);
   put('taxpayerType', labelName('TaxpayerType', header));
   put('issueMethod', text('LabelName', first('UndefinedLabel', header)));
   put('drawer', text('Drawer', basic));
 
-  put('sellerName', text('SellerName', seller));
-  put('sellerId', text('SellerIdNum', seller));
+  putCopyable('sellerName', text('SellerName', seller));
+  putCopyable('sellerId', text('SellerIdNum', seller));
   put('sellerAddr', text('SellerAddr', seller));
   put('sellerTel', text('SellerTelNum', seller));
   put('sellerBank', text('SellerBankName', seller));
   put('sellerAccount', text('SellerBankAccNum', seller));
-  put('buyerName', text('BuyerName', buyer));
-  put('buyerId', text('BuyerIdNum', buyer));
+  putCopyable('buyerName', text('BuyerName', buyer));
+  putCopyable('buyerId', text('BuyerIdNum', buyer));
   put('buyerAddr', text('BuyerAddr', buyer));
   put('buyerTel', text('BuyerTelNum', buyer));
   put('buyerBank', text('BuyerBankName', buyer));
@@ -689,7 +700,8 @@ function copyToast(message: string): void {
   toastTimer = window.setTimeout(() => toast.classList.add('hidden'), 1500);
 }
 
-// 金额合计：点击数字复制纯数值（不带 ¥ 与千分位），由扩展写入系统剪贴板。
+// 明细样式中带 .copyable 的字段（发票号码、名称、纳税人识别号、金额数字）：
+// 点击后由扩展写入系统剪贴板，金额复制的是纯数值（不带 ¥ 与千分位）。
 document.querySelectorAll<HTMLElement>('.copyable').forEach((el) => {
   el.addEventListener('click', () => {
     const value = el.dataset.copy || '';
