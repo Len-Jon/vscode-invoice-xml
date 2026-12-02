@@ -40,12 +40,14 @@ export function getInvoiceHtml(
   }
   .toolbar {
     position: sticky; top: 0; z-index: 5;
-    display: flex; align-items: flex-start; gap: 12px;
+    display: flex; align-items: stretch; gap: 12px;
     padding: 8px 0 12px; margin-bottom: 4px;
     background: var(--bg);
   }
   .toolbar button {
     flex: 0 0 auto;
+    width: 116px;
+    display: flex; align-items: center; justify-content: center;
     background: var(--vscode-button-background, #0e639c);
     color: var(--vscode-button-foreground, #fff);
     border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer;

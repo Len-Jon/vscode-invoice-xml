@@ -114,11 +114,19 @@ function fitText(node: HTMLElement, left: number, maxRight: number): void {
   }
 }
 
-function formatDate(raw: string): string {
+function dateParts(raw: string): [string, string, string] | null {
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return match
-    ? match[1] + '年' + match[2] + '月' + match[3] + '日'
-    : raw;
+  return match ? [match[1], match[2], match[3]] : null;
+}
+
+function formatDate(raw: string): string {
+  const parts = dateParts(raw);
+  return parts ? parts[0] + '年' + parts[1] + '月' + parts[2] + '日' : raw;
+}
+
+function compactDate(raw: string): string {
+  const parts = dateParts(raw);
+  return parts ? parts.join('') : raw.replace(/[^\d]/g, '');
 }
 
 function money(raw: string): string {
@@ -143,25 +151,10 @@ function yuan(raw: string): string {
   );
 }
 
-function percent(raw: string): string {
+/** 税率格式化；empty 用于指定空值时的占位符。 */
+function rate(raw: string, empty: string): string {
   if (!raw || raw === NONE) {
-    return NONE;
-  }
-  const n = Number(raw);
-  if (!isFinite(n)) {
-    return raw;
-  }
-  return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
-}
-
-function compactDate(raw: string): string {
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return match ? match[1] + match[2] + match[3] : raw.replace(/[^\d]/g, '');
-}
-
-function rate(raw: string): string {
-  if (!raw || raw === NONE) {
-    return '';
+    return empty;
   }
   const n = Number(raw);
   if (!isFinite(n)) {
@@ -231,7 +224,6 @@ async function makeQr(invoiceNo: string, total: string, issueTime: string): Prom
 
 /** 样式一：官方票面（按官方 210×140mm 版式绝对定位）。 */
 async function renderInvoiceSheet(
-  root: Element,
   header: Element | null,
   data: Element | null,
   taxInfo: Element | null,
@@ -454,7 +446,7 @@ async function renderInvoiceSheet(
       cls: 'num fs-body tc',
       left: 79.29,
       top,
-      text: rate(text('TaxRate', item))
+      text: rate(text('TaxRate', item), '')
     });
     add(paper, {
       cls: 'num fs-body tc',
@@ -585,7 +577,7 @@ function renderDetail(
         text('Quantity', item),
         yuan(text('UnPrice', item)),
         yuan(text('Amount', item)),
-        percent(text('TaxRate', item)),
+        rate(text('TaxRate', item), NONE),
         yuan(text('ComTaxAm', item)),
         yuan(text('TotaltaxIncludedAmount', item))
       ];
@@ -656,7 +648,7 @@ async function render(xml: string): Promise<void> {
   const buyer = first('BuyerInformation', data);
 
   renderDetail(header, data, taxInfo, signature, basic, seller, buyer);
-  await renderInvoiceSheet(root, header, data, taxInfo, basic, seller, buyer, paper, token);
+  await renderInvoiceSheet(header, data, taxInfo, basic, seller, buyer, paper, token);
 }
 
 let detailShown = false;
