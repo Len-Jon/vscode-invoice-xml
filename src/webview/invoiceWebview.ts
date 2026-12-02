@@ -1,5 +1,6 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import QRCode from 'qrcode';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
@@ -9,18 +10,21 @@ interface InvoiceMessage {
   fileName?: string;
 }
 
+interface AddOptions {
+  cls?: string;
+  left: number;
+  top: number;
+  width?: number;
+  height?: number;
+  text?: string;
+}
+
 const api = acquireVsCodeApi();
 const NONE = '—';
+let renderToken = 0;
 
 function byId(id: string): HTMLElement | null {
   return document.getElementById(id);
-}
-
-function put(id: string, value: string): void {
-  const el = byId(id);
-  if (el) {
-    el.textContent = value && value !== NONE ? value : NONE;
-  }
 }
 
 function setStatus(text: string): void {
@@ -64,83 +68,8 @@ function labelName(tag: string, root: Element | Document | null): string {
   return holder ? text('LabelName', holder) : NONE;
 }
 
-function joinFields(...values: string[]): string {
-  const parts = values.filter((v) => v && v !== NONE);
-  return parts.length ? parts.join(' ') : NONE;
-}
-
-function money(raw: string): string {
-  if (!raw || raw === NONE) {
-    return NONE;
-  }
-  const n = Number(raw);
-  if (!isFinite(n)) {
-    return raw;
-  }
-  return (
-    '¥' +
-    n.toLocaleString('zh-CN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
-  );
-}
-
-function percent(raw: string): string {
-  if (!raw || raw === NONE) {
-    return NONE;
-  }
-  const n = Number(raw);
-  if (!isFinite(n)) {
-    return raw;
-  }
-  return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
-}
-
-function addCell(row: HTMLElement, value: string, className?: string): void {
-  const cell = document.createElement('span');
-  cell.textContent = value && value !== '' ? value : NONE;
-  if (className) {
-    cell.className = className;
-  }
-  row.appendChild(cell);
-}
-
-/** 按发票号码生成一个确定性的方格图案，仅作查验码示意，不承载真实数据。 */
-function renderQr(seed: string): void {
-  const holder = byId('invQr');
-  if (!holder) {
-    return;
-  }
-  clear(holder);
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const finder = (col: number, row: number): number | null => {
-    const inBox = (c0: number, r0: number): number | null => {
-      if (col < c0 || col > c0 + 6 || row < r0 || row > r0 + 6) {
-        return null;
-      }
-      const dx = Math.abs(col - (c0 + 3));
-      const dy = Math.abs(row - (r0 + 3));
-      return dx === 3 || dy === 3 || dx <= 1 || dy <= 1 ? 1 : 0;
-    };
-    return inBox(0, 0) ?? inBox(14, 0) ?? inBox(0, 14);
-  };
-  for (let row = 0; row < 21; row++) {
-    for (let col = 0; col < 21; col++) {
-      const cell = document.createElement('i');
-      hash = (Math.imul(hash, 1103515245) + 12345) & 0x7fffffff;
-      const pattern = finder(col, row);
-      const on = pattern === null ? (hash >> 8) % 100 < 45 : pattern === 1;
-      if (on) {
-        cell.className = 'on';
-      }
-      holder.appendChild(cell);
-    }
-  }
+function value(raw: string): string {
+  return raw && raw !== NONE ? raw : '';
 }
 
 function clear(node: Element): void {
@@ -149,16 +78,83 @@ function clear(node: Element): void {
   }
 }
 
-function render(xml: string): void {
+function add(parent: HTMLElement, options: AddOptions): HTMLElement {
+  const node = document.createElement('div');
+  if (options.cls) {
+    node.className = options.cls;
+  }
+  node.style.left = options.left + '%';
+  node.style.top = options.top + '%';
+  if (options.width !== undefined) {
+    node.style.width = options.width + '%';
+  }
+  if (options.height !== undefined) {
+    node.style.height = options.height + '%';
+  }
+  node.textContent = options.text || '';
+  parent.appendChild(node);
+  return node;
+}
+
+function lineH(parent: HTMLElement, left: number, top: number, width: number): void {
+  add(parent, { cls: 'line-h', left, top, width });
+}
+
+function lineV(parent: HTMLElement, left: number, top: number, height: number): void {
+  add(parent, { cls: 'line-v', left, top, height });
+}
+
+function fitText(node: HTMLElement, left: number, maxRight: number): void {
+  const paper = byId('invoiceSheet');
+  if (!paper) {
+    return;
+  }
+  const available = ((maxRight - left) / 100) * paper.clientWidth;
+  const natural = node.getBoundingClientRect().width;
+  if (natural > available && natural > 0) {
+    node.style.transformOrigin = 'left center';
+    node.style.transform = 'scaleX(' + (available / natural).toFixed(4) + ')';
+  }
+}
+
+function formatDate(raw: string): string {
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match
+    ? match[1] + '年' + Number(match[2]) + '月' + Number(match[3]) + '日'
+    : raw;
+}
+
+function rate(raw: string): string {
+  if (!raw || raw === NONE) {
+    return '';
+  }
+  const n = Number(raw);
+  if (!isFinite(n)) {
+    return raw;
+  }
+  return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
+}
+
+async function render(xml: string): Promise<void> {
+  const token = ++renderToken;
   const source = typeof xml === 'string' ? xml : '';
   const errorBox = byId('errorBox');
   if (errorBox) {
     errorBox.classList.add('hidden');
   }
-  byId('rawXml')!.textContent =
-    source.length > 50000
-      ? source.substring(0, 50000) + '\n…（已截断）'
-      : source;
+  const rawHolder = byId('rawXml');
+  if (rawHolder) {
+    rawHolder.textContent =
+      source.length > 50000
+        ? source.substring(0, 50000) + '\n…（已截断）'
+        : source;
+  }
+
+  const paper = byId('invoiceSheet');
+  if (!paper) {
+    return;
+  }
+  clear(paper);
 
   const doc = new DOMParser().parseFromString(source, 'application/xml');
   const parseError = doc.getElementsByTagName('parsererror')[0];
@@ -191,91 +187,290 @@ function render(xml: string): void {
   const eiid = text('EIid', header);
   const number = text('InvoiceNumber', taxInfo);
   const kind = labelName('GeneralOrSpecialVAT', header);
-  renderQr(number !== NONE ? number : eiid);
-  put('invoiceTitle', kind !== NONE ? '电子发票（' + kind + '）' : '电子发票');
-  put('invoiceNumber', number !== NONE ? number : eiid);
-  put('issueDate', text('IssueTime', taxInfo));
-  put('invoiceKind', kind);
-  put('taxpayerType', labelName('TaxpayerType', header));
+  const invoiceNo = number !== NONE ? number : eiid;
+  const bureau = text('TaxBureauName', taxInfo).replace(/^国家税务总局/, '');
 
-  put('buyerName', text('BuyerName', buyer));
-  put('buyerId', text('BuyerIdNum', buyer));
-  put(
-    'buyerAddrTel',
-    joinFields(text('BuyerAddr', buyer), text('BuyerTelNum', buyer))
-  );
-  put(
-    'buyerBankAccount',
-    joinFields(text('BuyerBankName', buyer), text('BuyerBankAccNum', buyer))
-  );
-  put('sellerName', text('SellerName', seller));
-  put('sellerId', text('SellerIdNum', seller));
-  put(
-    'sellerAddrTel',
-    joinFields(text('SellerAddr', seller), text('SellerTelNum', seller))
-  );
-  put(
-    'sellerBankAccount',
-    joinFields(text('SellerBankName', seller), text('SellerBankAccNum', seller))
-  );
-  put('sealName', text('SellerName', seller));
-
-  const tbody = byId('itemsBody')!;
-  clear(tbody);
-  const items = all('IssuItemInformation', data);
-  if (!items.length) {
-    const row = document.createElement('div');
-    row.className = 'tr item';
-    const cell = document.createElement('span');
-    cell.style.gridColumn = '1 / -1';
-    cell.textContent = '暂无明细';
-    row.appendChild(cell);
-    tbody.appendChild(row);
+  let qrUrl = '';
+  try {
+    qrUrl = await QRCode.toDataURL(invoiceNo, {
+      margin: 0,
+      width: 160,
+      color: { dark: '#000000', light: '#ffffff' }
+    });
+  } catch (_) {
+    qrUrl = '';
   }
-  items.forEach((item) => {
-    const row = document.createElement('div');
-    row.className = 'tr item';
-    const nameCell = document.createElement('td');
-    nameCell.textContent = text('ItemName', item);
-    const code = text('TaxClassificationCode', item);
-    if (code !== NONE) {
-      const codeSpan = document.createElement('span');
-      codeSpan.className = 'code';
-      codeSpan.textContent = '税收分类编码：' + code;
-      nameCell.appendChild(codeSpan);
-    }
-    row.appendChild(nameCell);
-    addCell(row, text('MeaUnits', item));
-    addCell(row, text('Quantity', item), 'num');
-    addCell(row, money(text('UnPrice', item)), 'num');
-    addCell(row, money(text('Amount', item)), 'num');
-    addCell(row, percent(text('TaxRate', item)), 'num');
-    addCell(row, money(text('ComTaxAm', item)), 'num');
-    addCell(row, money(text('TotaltaxIncludedAmount', item)), 'num');
-    tbody.appendChild(row);
+  if (token !== renderToken) {
+    return;
+  }
+
+  if (qrUrl) {
+    const img = document.createElement('img');
+    img.className = 'qr';
+    img.src = qrUrl;
+    img.style.left = '2.86%';
+    img.style.top = '3.93%';
+    img.style.width = '10%';
+    paper.appendChild(img);
+  }
+
+  add(paper, {
+    cls: 'inv-title inv-r fs-title',
+    left: 48.1,
+    top: 4.43,
+    text: '电子发票（' + (kind !== NONE ? kind : '电子发票') + '）'
+  });
+  lineH(paper, 31.19, 12.86, 34.76);
+  lineH(paper, 31.19, 13.71, 34.76);
+
+  add(paper, { cls: 'seal', left: 42.86, top: 5.71, width: 14.29, height: 14.29 });
+  add(paper, {
+    cls: 'seal-t fs-seal',
+    left: 42.86,
+    top: 7.29,
+    width: 14.3,
+    text: '全国统一发票监制章'
+  });
+  add(paper, {
+    cls: 'seal-t fs-seal',
+    left: 42.86,
+    top: 11.64,
+    width: 14.3,
+    text: '国家税务总局'
+  });
+  add(paper, {
+    cls: 'seal-t fs-seal',
+    left: 42.86,
+    top: 16.07,
+    width: 14.3,
+    text: bureau
   });
 
-  put('totalWithoutTax', money(text('TotalAmWithoutTax', basic)));
-  put('totalTax', money(text('TotalTaxAm', basic)));
-  put('totalIncluded', money(text('TotalTax-includedAmount', basic)));
-  put('amountChinese', text('TotalTax-includedAmountInChinese', basic));
+  add(paper, { cls: 'inv-r fs-body', left: 73.33, top: 8.29, text: '发票号码:' });
+  add(paper, { cls: 'num fs-body', left: 80.95, top: 8.29, text: invoiceNo });
+  add(paper, { cls: 'inv-r fs-body', left: 73.33, top: 12.57, text: '开票日期:' });
+  add(paper, {
+    cls: 'num fs-body',
+    left: 80.95,
+    top: 12.57,
+    text: formatDate(text('IssueTime', taxInfo))
+  });
+
+  [21.43, 88.57, 37.14, 68.57, 74.29].forEach((top) =>
+    lineH(paper, 2.14, top, 95.67)
+  );
+  lineV(paper, 2.14, 21.43, 67.14);
+  lineV(paper, 97.81, 21.43, 67.14);
+  lineV(paper, 5.0, 21.43, 15.71);
+  lineV(paper, 50.0, 21.43, 15.71);
+  lineV(paper, 52.86, 21.43, 15.71);
+  lineV(paper, 26.81, 68.57, 5.71);
+  lineV(paper, 5.0, 74.29, 14.29);
+
+  ['购', '买', '方', '信', '息'].forEach((ch, i) =>
+    add(paper, {
+      cls: 'vlabel fs-body',
+      left: 3.57,
+      top: 23.43 + i * 2.43,
+      text: ch
+    })
+  );
+  ['销', '售', '方', '信', '息'].forEach((ch, i) =>
+    add(paper, {
+      cls: 'vlabel fs-body',
+      left: 51.67,
+      top: 23.43 + i * 2.43,
+      text: ch
+    })
+  );
+  ['备', '注'].forEach((ch, i) =>
+    add(paper, {
+      cls: 'vlabel fs-body',
+      left: 3.57,
+      top: 78.21 + i * 2.43,
+      text: ch
+    })
+  );
+
+  add(paper, { cls: 'inv-r fs-body', left: 5.24, top: 24.43, text: '名称:' });
+  fitText(
+    add(paper, {
+      cls: 'fs-body',
+      left: 9.52,
+      top: 24.43,
+      text: value(text('BuyerName', buyer))
+    }),
+    9.52,
+    100.5
+  );
+  add(paper, {
+    cls: 'inv-r fs-body',
+    left: 5.24,
+    top: 31.86,
+    text: '统一社会信用代码/纳税人识别号:'
+  });
+  fitText(
+    add(paper, {
+      cls: 'num fs-tax',
+      left: 29.76,
+      top: 31.43,
+      text: value(text('BuyerIdNum', buyer))
+    }),
+    29.76,
+    100.5
+  );
+
+  add(paper, { cls: 'inv-r fs-body', left: 53.1, top: 24.43, text: '名称:' });
+  fitText(
+    add(paper, {
+      cls: 'fs-body',
+      left: 57.14,
+      top: 24.43,
+      text: value(text('SellerName', seller))
+    }),
+    57.14,
+    200.9
+  );
+  add(paper, {
+    cls: 'inv-r fs-body',
+    left: 53.1,
+    top: 31.86,
+    text: '统一社会信用代码/纳税人识别号:'
+  });
+  fitText(
+    add(paper, {
+      cls: 'num fs-tax',
+      left: 77.62,
+      top: 31.43,
+      text: value(text('SellerIdNum', seller))
+    }),
+    77.62,
+    200.9
+  );
+
+  const headers: Array<[number, string]> = [
+    [10.48, '项目名称'],
+    [22.05, '规格型号'],
+    [33.9, '单 位'],
+    [46.29, '数 量'],
+    [58.19, '单 价'],
+    [70.33, '金 额'],
+    [79.29, '税率/征收率'],
+    [94.62, '税 额']
+  ];
+  headers.forEach(([left, label]) =>
+    add(paper, {
+      cls: 'inv-r fs-body tc',
+      left,
+      top: 38.29,
+      text: label
+    })
+  );
+
+  const items = all('IssuItemInformation', data);
+  items.slice(0, 10).forEach((item, index) => {
+    const top = 40.57 + index * 2.4;
+    add(paper, {
+      cls: 'fs-body',
+      left: 2.29,
+      top,
+      text: value(text('ItemName', item))
+    });
+    add(paper, { cls: 'fs-body tc', left: 22.05, top, text: '' });
+    add(paper, {
+      cls: 'fs-body tc',
+      left: 33.9,
+      top,
+      text: value(text('MeaUnits', item))
+    });
+    add(paper, {
+      cls: 'num fs-body tc',
+      left: 46.29,
+      top,
+      text: value(text('Quantity', item))
+    });
+    add(paper, {
+      cls: 'num fs-small tc',
+      left: 58.19,
+      top,
+      text: value(text('UnPrice', item))
+    });
+    add(paper, {
+      cls: 'num fs-body tc',
+      left: 70.33,
+      top,
+      text: value(text('Amount', item))
+    });
+    add(paper, {
+      cls: 'num fs-body tc',
+      left: 79.29,
+      top,
+      text: rate(text('TaxRate', item))
+    });
+    add(paper, {
+      cls: 'num fs-body tc',
+      left: 94.62,
+      top,
+      text: value(text('ComTaxAm', item))
+    });
+  });
+
+  add(paper, { cls: 'inv-r fs-body', left: 9.52, top: 66, text: '合' });
+  add(paper, { cls: 'inv-r fs-body', left: 17.14, top: 66, text: '计' });
+  add(paper, {
+    cls: 'num fs-body tc',
+    left: 70.33,
+    top: 65.43,
+    text: '¥' + value(text('TotalAmWithoutTax', basic))
+  });
+  add(paper, {
+    cls: 'num fs-body tc',
+    left: 94.62,
+    top: 65.43,
+    text: '¥' + value(text('TotalTaxAm', basic))
+  });
+
+  add(paper, {
+    cls: 'inv-r fs-body',
+    left: 7.81,
+    top: 70.43,
+    text: '价税合计(大写)'
+  });
+  add(paper, {
+    cls: 'fs-body',
+    left: 28.57,
+    top: 70.43,
+    text: '⊗ ' + value(text('TotalTax-includedAmountInChinese', basic))
+  });
+  add(paper, { cls: 'inv-r fs-body', left: 68.1, top: 70.43, text: '(小写)' });
+  add(paper, {
+    cls: 'num fs-tax',
+    left: 74.05,
+    top: 70.14,
+    text: '¥' + value(text('TotalTax-includedAmount', basic))
+  });
 
   const additional = first('AdditionalInformation', data);
-  const remarkFromTag = text('Remark', additional);
-  put(
-    'remark',
-    remarkFromTag !== NONE
-      ? remarkFromTag
-      : additional && additional.textContent
-        ? additional.textContent.trim()
-        : NONE
-  );
-  put('drawer', text('Drawer', basic));
-  put('reviewer', text('Reviewer', basic));
-  put('payee', text('Payee', basic));
-  put('taxBureau', text('TaxBureauName', taxInfo));
-  put('signatureTime', text('SignatureTime', signature));
-  put('signatureAlgorithm', text('SignatureAlgorithm', signature));
+  const remark = text('Remark', additional);
+  add(paper, {
+    cls: 'fs-body',
+    left: 5.24,
+    top: 77.14,
+    text:
+      remark !== NONE
+        ? remark
+        : additional && additional.textContent
+          ? additional.textContent.trim()
+          : ''
+  });
+
+  add(paper, { cls: 'inv-r fs-body', left: 9.05, top: 92.86, text: '开票人:' });
+  add(paper, {
+    cls: 'fs-body',
+    left: 15.24,
+    top: 92.86,
+    text: value(text('Drawer', basic))
+  });
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -304,54 +499,8 @@ async function exportPdf(): Promise<void> {
       logging: false,
       useCORS: true
     });
-
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const margin = 8;
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const imageWidth = pageWidth - margin * 2;
-    const pxPerMm = canvas.width / imageWidth;
-    const pageHeightPx = (pageHeight - margin * 2) * pxPerMm;
-
-    let sourceY = 0;
-    let page = 0;
-    while (sourceY < canvas.height) {
-      const sliceHeight = Math.min(pageHeightPx, canvas.height - sourceY);
-      const slice = document.createElement('canvas');
-      slice.width = canvas.width;
-      slice.height = Math.ceil(sliceHeight);
-      const ctx = slice.getContext('2d');
-      if (!ctx) {
-        throw new Error('无法创建 Canvas 上下文');
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, slice.width, slice.height);
-      ctx.drawImage(
-        canvas,
-        0,
-        sourceY,
-        canvas.width,
-        sliceHeight,
-        0,
-        0,
-        canvas.width,
-        sliceHeight
-      );
-      if (page > 0) {
-        pdf.addPage();
-      }
-      pdf.addImage(
-        slice.toDataURL('image/jpeg', 0.95),
-        'JPEG',
-        margin,
-        margin,
-        imageWidth,
-        sliceHeight / pxPerMm
-      );
-      sourceY += sliceHeight;
-      page++;
-    }
-
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [210, 140] });
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 140);
     const bytes = new Uint8Array(pdf.output('arraybuffer'));
     api.postMessage({ type: 'exportPdf', data: toBase64(bytes) });
     setStatus('等待保存…');
@@ -369,7 +518,7 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
     return;
   }
   if (message.type === 'update') {
-    render(message.xml || '');
+    void render(message.xml || '');
   } else if (message.type === 'exportSaved') {
     setStatus('已保存 ' + (message.fileName || 'PDF'));
   }
