@@ -1,11 +1,19 @@
 {
   "name": "vscode-invoice-xml",
   "displayName": "数电票 XML 预览",
-  "description": "以自定义编辑器的方式预览数电票（电子发票）XML 文件",
+  "description": "以自定义编辑器的方式预览数电票（电子发票）XML 文件；仅本地渲染展示，不做校验",
   "version": "0.0.1",
-  "publisher": "local",
-  "author": "wqb",
+  "publisher": "Len-Jon",
+  "author": "Len-Jon",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Len-Jon/vscode-invoice-xml.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Len-Jon/vscode-invoice-xml/issues"
+  },
+  "homepage": "https://github.com/Len-Jon/vscode-invoice-xml#readme",
   "engines": {
     "vscode": "^1.85.0"
   },

@@ -54,6 +54,9 @@ export function getInvoiceHtml(
     color: var(--muted); font-size: 11px; min-width: 80px; max-width: 220px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .disclaimer {
+    color: var(--muted); font-size: 11px; margin-bottom: 12px;
+  }
   .error {
     border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
     background: var(--vscode-inputValidation-errorBackground, rgba(190,17,0,.1));
@@ -104,6 +107,8 @@ export function getInvoiceHtml(
   <span class="status" id="exportStatus"></span>
   <button id="exportPdf" type="button">导出 PDF</button>
 </div>
+
+<div class="disclaimer">免责声明：本插件只做渲染展示，不会校验，一切渲染操作只在本地进行。</div>
 
 <div id="errorBox" class="error hidden"></div>
 
