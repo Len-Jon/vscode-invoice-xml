@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 /**
  * 生成 Webview 的 HTML 外壳。票样元素由 invoiceWebview.ts 按官方版式
  * 以百分比坐标绝对定位生成，数据通过 postMessage 传入。
+ * 提供两种展示样式：官方票面 / 字段明细卡片（首次提交版本），可切换。
  */
 export function getInvoiceHtml(
   webview: vscode.Webview,
@@ -14,7 +15,7 @@ export function getInvoiceHtml(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: ${webview.cspSource}; style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; frame-src ${webview.cspSource} blob: about:; worker-src blob:; font-src data: ${webview.cspSource};">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: ${webview.cspSource}; style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; font-src data: ${webview.cspSource};">
 <title>数电票 XML 预览</title>
 <style nonce="${nonce}">
   :root {
@@ -23,6 +24,8 @@ export function getInvoiceHtml(
     --bg: var(--vscode-editor-background);
     --panel: var(--vscode-editorWidget-background, var(--vscode-editor-background));
     --border: var(--vscode-panel-border, rgba(128,128,128,0.35));
+    --accent: var(--vscode-textLink-foreground, #3794ff);
+    --input: var(--vscode-input-background, transparent);
     --red: #B42A2A;
     --seal: #D4332C;
     --ink: #1A1A1A;
@@ -37,35 +40,35 @@ export function getInvoiceHtml(
   }
   .toolbar {
     position: sticky; top: 0; z-index: 5;
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: flex-start; gap: 12px;
     padding: 8px 0 12px; margin-bottom: 4px;
     background: var(--bg);
   }
-  .toolbar .hint { color: var(--muted); font-size: 11px; margin-right: auto; }
   .toolbar button {
+    flex: 0 0 auto;
     background: var(--vscode-button-background, #0e639c);
     color: var(--vscode-button-foreground, #fff);
     border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer;
     font-family: inherit; font-size: 12px;
   }
   .toolbar button:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
-  .toolbar button:disabled { opacity: .6; cursor: default; }
-  .status {
-    color: var(--muted); font-size: 11px; min-width: 80px; max-width: 220px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  .notice {
+    flex: 1 1 auto;
+    border: 1px solid var(--vscode-inputValidation-warningBorder, #b8952a);
+    background: var(--vscode-inputValidation-warningBackground, rgba(184,149,42,.12));
+    color: var(--vscode-inputValidation-warningForeground, var(--fg));
+    border-radius: 6px; padding: 6px 12px; font-size: 12px; line-height: 1.5;
   }
-  .disclaimer {
-    color: var(--muted); font-size: 11px; margin-bottom: 12px;
-  }
+  .notice strong { color: var(--vscode-inputValidation-errorForeground, var(--red)); }
   .error {
     border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
     background: var(--vscode-inputValidation-errorBackground, rgba(190,17,0,.1));
     padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; overflow-wrap: anywhere;
   }
   .hidden { display: none; }
-  .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
 
-  /* ── 票样：210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
+  /* ── 样式一：官方票面 210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
+  .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
   .invoice {
     position: relative; width: 794px; height: 529px; margin: 0 auto;
     background: #fff; color: var(--ink);
@@ -89,6 +92,44 @@ export function getInvoiceHtml(
   .fs-small { font-size: 1.34cqw; }
   .fs-seal { font-size: 1.0cqw; }
 
+  /* ── 样式二：字段明细卡片（首次提交版本） ── */
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .topbar h1 { font-size: 20px; font-weight: 650; margin: 4px 0 0; }
+  .badge {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--accent); color: var(--accent);
+    background: var(--input); white-space: nowrap; font-size: 12px;
+  }
+  .card {
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel); padding: 16px 18px; margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted); font-weight: 600; margin: 0 0 14px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+  .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .field span { color: var(--muted); font-size: 11px; }
+  .field strong { font-weight: 600; overflow-wrap: anywhere; }
+  .parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
+  .party { border-left: 2px solid var(--accent); padding-left: 14px; }
+  .party h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
+  .totals { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 16px; }
+  .totals > div { display: flex; flex-direction: column; gap: 4px; }
+  .totals span { color: var(--muted); font-size: 11px; }
+  .totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .totals .grand strong { color: var(--accent); }
+  .chinese { margin-top: 12px; color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  td:first-child { min-width: 180px; }
+  .empty { color: var(--muted); text-align: center; }
+
   details.raw {
     max-width: 794px; margin: 0 auto; border: 1px solid var(--border);
     border-radius: 8px; background: var(--panel);
@@ -103,18 +144,99 @@ export function getInvoiceHtml(
 </head>
 <body>
 <div class="toolbar">
-  <span class="hint">只读预览 · 按官方 210×140mm 版式还原 · PDF 为票面高清图像</span>
-  <span class="status" id="exportStatus"></span>
-  <button id="pickOfd" type="button">从 OFD 加载二维码</button>
-  <button id="exportPdf" type="button">导出 PDF</button>
+  <div class="notice">
+    <strong>仅供展示核对，不能作为报销或记账凭证。</strong>
+    二维码为依据 XML 内容推断生成，校验位统一填充 <code>FFFF</code>，
+    并非税务部门签发的查验码，扫描或在线验证可能失败。
+  </div>
+  <button id="toggleStyle" type="button">切换展示样式</button>
 </div>
-
-<div class="disclaimer">免责声明：本插件只做渲染展示，不会校验，一切渲染操作只在本地进行。</div>
 
 <div id="errorBox" class="error hidden"></div>
 
-<div class="sheet-wrap">
+<!-- 样式一：官方票面 -->
+<div id="invoiceView" class="sheet-wrap">
   <article id="invoiceSheet" class="invoice"></article>
+</div>
+
+<!-- 样式二：字段明细卡片（首次提交版本） -->
+<div id="detailView" class="wrap hidden">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow">数电票 · XML 预览</div>
+      <h1 id="invoiceTitle">正在读取发票…</h1>
+    </div>
+    <span class="badge" id="typeBadge">—</span>
+  </header>
+
+  <section class="card">
+    <h2>基本信息</h2>
+    <div class="grid">
+      <div class="field"><span>发票号码</span><strong id="invoiceNumber">—</strong></div>
+      <div class="field"><span>开票日期</span><strong id="issueDate">—</strong></div>
+      <div class="field"><span>发票种类</span><strong id="invoiceKind">—</strong></div>
+      <div class="field"><span>纳税人类型</span><strong id="taxpayerType">—</strong></div>
+      <div class="field"><span>开具方式</span><strong id="issueMethod">—</strong></div>
+      <div class="field"><span>开票人</span><strong id="drawer">—</strong></div>
+    </div>
+  </section>
+
+  <section class="card parties">
+    <h2>购销双方</h2>
+    <div class="party">
+      <h3>销售方</h3>
+      <div class="grid">
+        <div class="field"><span>名称</span><strong id="sellerName">—</strong></div>
+        <div class="field"><span>纳税人识别号</span><strong id="sellerId">—</strong></div>
+        <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
+        <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
+        <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
+        <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
+      </div>
+    </div>
+    <div class="party">
+      <h3>购买方</h3>
+      <div class="grid">
+        <div class="field"><span>名称</span><strong id="buyerName">—</strong></div>
+        <div class="field"><span>纳税人识别号</span><strong id="buyerId">—</strong></div>
+        <div class="field"><span>地址</span><strong id="buyerAddr">—</strong></div>
+        <div class="field"><span>电话</span><strong id="buyerTel">—</strong></div>
+        <div class="field"><span>开户行</span><strong id="buyerBank">—</strong></div>
+        <div class="field"><span>账号</span><strong id="buyerAccount">—</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>金额合计</h2>
+    <div class="totals">
+      <div><span>不含税金额</span><strong id="totalWithoutTax">—</strong></div>
+      <div><span>税额</span><strong id="totalTax">—</strong></div>
+      <div class="grand"><span>价税合计</span><strong id="totalIncluded">—</strong></div>
+    </div>
+    <div class="chinese">大写：<span id="amountChinese">—</span></div>
+  </section>
+
+  <section class="card">
+    <h2>项目明细</h2>
+    <table>
+      <thead>
+        <tr><th>项目名称</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>税率</th><th>税额</th><th>价税合计</th></tr>
+      </thead>
+      <tbody id="itemsBody"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>签章与监管</h2>
+    <div class="grid">
+      <div class="field"><span>主管税务机关</span><strong id="taxBureau">—</strong></div>
+      <div class="field"><span>请求开票时间</span><strong id="requestTime">—</strong></div>
+      <div class="field"><span>签名时间</span><strong id="signatureTime">—</strong></div>
+      <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
+      <div class="field"><span>签名值（截断显示）</span><strong id="signatureValue">—</strong></div>
+    </div>
+  </section>
 </div>
 
 <details class="raw">

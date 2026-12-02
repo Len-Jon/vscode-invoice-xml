@@ -1,5 +1,3 @@
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
@@ -7,9 +5,6 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 interface InvoiceMessage {
   type?: string;
   xml?: string;
-  fileName?: string;
-  dataUrl?: string;
-  source?: string;
 }
 
 interface AddOptions {
@@ -24,19 +19,15 @@ interface AddOptions {
 const api = acquireVsCodeApi();
 const NONE = '—';
 let renderToken = 0;
-/** 官方 OFD 提取的二维码 data URL；非空时优先于代码生成的二维码。 */
-let officialQrUrl = '';
-/** 缓存最近一次 XML，便于二维码异步到达后重绘。 */
-let lastXml = '';
 
 function byId(id: string): HTMLElement | null {
   return document.getElementById(id);
 }
 
-function setStatus(text: string): void {
-  const el = byId('exportStatus');
+function put(id: string, value: string): void {
+  const el = byId(id);
   if (el) {
-    el.textContent = text;
+    el.textContent = value && value !== NONE ? value : NONE;
   }
 }
 
@@ -135,6 +126,34 @@ function money(raw: string): string {
   return isNaN(n) ? raw : n.toFixed(2);
 }
 
+function yuan(raw: string): string {
+  if (!raw || raw === NONE) {
+    return NONE;
+  }
+  const n = Number(raw);
+  if (!isFinite(n)) {
+    return raw;
+  }
+  return (
+    '¥' +
+    n.toLocaleString('zh-CN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })
+  );
+}
+
+function percent(raw: string): string {
+  if (!raw || raw === NONE) {
+    return NONE;
+  }
+  const n = Number(raw);
+  if (!isFinite(n)) {
+    return raw;
+  }
+  return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
+}
+
 function compactDate(raw: string): string {
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? match[1] + match[2] + match[3] : raw.replace(/[^\d]/g, '');
@@ -151,55 +170,45 @@ function rate(raw: string): string {
   return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
 }
 
-async function render(xml: string): Promise<void> {
-  const token = ++renderToken;
-  const source = typeof xml === 'string' ? xml : '';
-  const errorBox = byId('errorBox');
-  if (errorBox) {
-    errorBox.classList.add('hidden');
+/** 生成推断版二维码：末段校验位统一填充 FFFF，不代表官方查验码。 */
+async function makeQr(invoiceNo: string, total: string, issueTime: string): Promise<string> {
+  const qrText = [
+    '01',
+    '32',
+    '',
+    invoiceNo,
+    money(total),
+    compactDate(issueTime),
+    '',
+    'FFFF'
+  ].join(',');
+  try {
+    return await QRCode.toDataURL(
+      [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
+      {
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 164,
+        color: { dark: '#000000', light: '#ffffff' }
+      }
+    );
+  } catch (_) {
+    return '';
   }
-  const rawHolder = byId('rawXml');
-  if (rawHolder) {
-    rawHolder.textContent =
-      source.length > 50000
-        ? source.substring(0, 50000) + '\n…（已截断）'
-        : source;
-  }
+}
 
-  const paper = byId('invoiceSheet');
-  if (!paper) {
-    return;
-  }
-  clear(paper);
-
-  const doc = new DOMParser().parseFromString(source, 'application/xml');
-  const parseError = doc.getElementsByTagName('parsererror')[0];
-  if (parseError || !doc.documentElement) {
-    if (errorBox) {
-      errorBox.textContent =
-        'XML 解析失败：' +
-        (parseError ? parseError.textContent.substring(0, 300) : '空文档');
-      errorBox.classList.remove('hidden');
-    }
-    return;
-  }
-  if (doc.documentElement.localName !== 'EInvoice') {
-    if (errorBox) {
-      errorBox.textContent = '该 XML 不是数电票（EInvoice）文档，仅展示原始内容。';
-      errorBox.classList.remove('hidden');
-    }
-    return;
-  }
-
-  const root = doc.documentElement;
-  const header = first('Header', root);
-  const data = first('EInvoiceData', root);
-  const taxInfo = first('TaxSupervisionInfo', root);
-  const signature = first('TaxBureauSignature', root);
-  const basic = first('BasicInformation', data);
-  const seller = first('SellerInformation', data);
-  const buyer = first('BuyerInformation', data);
-
+/** 样式一：官方票面（按官方 210×140mm 版式绝对定位）。 */
+async function renderInvoiceSheet(
+  root: Element,
+  header: Element | null,
+  data: Element | null,
+  taxInfo: Element | null,
+  basic: Element | null,
+  seller: Element | null,
+  buyer: Element | null,
+  paper: HTMLElement,
+  token: number
+): Promise<void> {
   const eiid = text('EIid', header);
   const number = text('InvoiceNumber', taxInfo);
   const kind = labelName('GeneralOrSpecialVAT', header);
@@ -208,39 +217,10 @@ async function render(xml: string): Promise<void> {
   const issueDate = formatDate(text('IssueTime', taxInfo));
   const total = text('TotalTax-includedAmount', basic);
 
-  // 优先使用 OFD 中提取的官方二维码原图（含中心“税”字 Logo）。
-  // 未提供 OFD 时回退到代码生成的 8 段式二维码：
-  // 01,32,,发票号码,价税合计,YYYYMMDD,,随机码（XML 不含随机码，末段留空）。
-  let qrUrl = officialQrUrl;
-  if (!qrUrl) {
-    const qrText = [
-      '01',
-      '32',
-      '',
-      invoiceNo,
-      money(total),
-      compactDate(text('IssueTime', taxInfo)),
-      '',
-      ''
-    ].join(',');
-    try {
-      qrUrl = await QRCode.toDataURL(
-        [{ mode: 'byte', data: new TextEncoder().encode(qrText) }],
-        {
-          errorCorrectionLevel: 'M',
-          margin: 2,
-          width: 164,
-          color: { dark: '#000000', light: '#ffffff' }
-        }
-      );
-    } catch (_) {
-      qrUrl = '';
-    }
-  }
+  const qrUrl = await makeQr(invoiceNo, total, text('IssueTime', taxInfo));
   if (token !== renderToken) {
     return;
   }
-
   if (qrUrl) {
     const img = document.createElement('img');
     img.className = 'qr';
@@ -510,72 +490,167 @@ async function render(xml: string): Promise<void> {
   });
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += Array.from(bytes.subarray(i, i + chunkSize))
-      .map((b) => String.fromCharCode(b))
-      .join('');
+/** 样式二：字段明细卡片（首次提交版本）。 */
+function renderDetail(
+  header: Element | null,
+  data: Element | null,
+  taxInfo: Element | null,
+  signature: Element | null,
+  basic: Element | null,
+  seller: Element | null,
+  buyer: Element | null
+): void {
+  const eiid = text('EIid', header);
+  const number = text('InvoiceNumber', taxInfo);
+  const invoiceNo = number !== NONE ? number : eiid;
+  const kind = labelName('GeneralOrSpecialVAT', header);
+
+  put('invoiceTitle', '发票号码 ' + invoiceNo);
+  put('typeBadge', kind);
+  put('invoiceNumber', invoiceNo);
+  put('issueDate', text('IssueTime', taxInfo));
+  put('invoiceKind', kind);
+  put('taxpayerType', labelName('TaxpayerType', header));
+  put('issueMethod', text('LabelName', first('UndefinedLabel', header)));
+  put('drawer', text('Drawer', basic));
+
+  put('sellerName', text('SellerName', seller));
+  put('sellerId', text('SellerIdNum', seller));
+  put('sellerAddr', text('SellerAddr', seller));
+  put('sellerTel', text('SellerTelNum', seller));
+  put('sellerBank', text('SellerBankName', seller));
+  put('sellerAccount', text('SellerBankAccNum', seller));
+  put('buyerName', text('BuyerName', buyer));
+  put('buyerId', text('BuyerIdNum', buyer));
+  put('buyerAddr', text('BuyerAddr', buyer));
+  put('buyerTel', text('BuyerTelNum', buyer));
+  put('buyerBank', text('BuyerBankName', buyer));
+  put('buyerAccount', text('BuyerBankAccNum', buyer));
+
+  put('totalWithoutTax', yuan(text('TotalAmWithoutTax', basic)));
+  put('totalTax', yuan(text('TotalTaxAm', basic)));
+  put('totalIncluded', yuan(text('TotalTax-includedAmount', basic)));
+  put('amountChinese', text('TotalTax-includedAmountInChinese', basic));
+
+  const tbody = byId('itemsBody');
+  if (tbody) {
+    clear(tbody);
+    const items = all('IssuItemInformation', data);
+    if (!items.length) {
+      const row = document.createElement('tr');
+      const cell = document.createElement('td');
+      cell.colSpan = 8;
+      cell.className = 'empty';
+      cell.textContent = '暂无明细';
+      row.appendChild(cell);
+      tbody.appendChild(row);
+    }
+    items.forEach((item) => {
+      const row = document.createElement('tr');
+      const cells = [
+        text('ItemName', item),
+        text('MeaUnits', item),
+        text('Quantity', item),
+        yuan(text('UnPrice', item)),
+        yuan(text('Amount', item)),
+        percent(text('TaxRate', item)),
+        yuan(text('ComTaxAm', item)),
+        yuan(text('TotaltaxIncludedAmount', item))
+      ];
+      cells.forEach((cellValue) => {
+        const td = document.createElement('td');
+        td.textContent = cellValue && cellValue !== NONE ? cellValue : NONE;
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
   }
-  return btoa(binary);
+
+  put('taxBureau', text('TaxBureauName', taxInfo));
+  put('requestTime', text('RequestTime', basic));
+  put('signatureTime', text('SignatureTime', signature));
+  put('signatureAlgorithm', text('SignatureAlgorithm', signature));
+  const sig = text('SignatureValue', signature);
+  put('signatureValue', sig === NONE ? NONE : sig.substring(0, 32) + '…');
 }
 
-async function exportPdf(): Promise<void> {
-  const button = byId('exportPdf') as HTMLButtonElement | null;
-  const sheet = byId('invoiceSheet');
-  if (!button || !sheet) {
+async function render(xml: string): Promise<void> {
+  const token = ++renderToken;
+  const source = typeof xml === 'string' ? xml : '';
+  const errorBox = byId('errorBox');
+  if (errorBox) {
+    errorBox.classList.add('hidden');
+  }
+  const rawHolder = byId('rawXml');
+  if (rawHolder) {
+    rawHolder.textContent =
+      source.length > 50000
+        ? source.substring(0, 50000) + '\n…（已截断）'
+        : source;
+  }
+
+  const paper = byId('invoiceSheet');
+  if (!paper) {
     return;
   }
-  button.disabled = true;
-  setStatus('生成中…');
-  try {
-    const canvas = await html2canvas(sheet, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      logging: false,
-      useCORS: true
-    });
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [210, 140] });
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 140);
-    const bytes = new Uint8Array(pdf.output('arraybuffer'));
-    api.postMessage({ type: 'exportPdf', data: toBase64(bytes) });
-    setStatus('等待保存…');
-  } catch (error) {
-    setStatus('导出失败');
-    console.error(error);
-  } finally {
-    button.disabled = false;
+  clear(paper);
+
+  const doc = new DOMParser().parseFromString(source, 'application/xml');
+  const parseError = doc.getElementsByTagName('parsererror')[0];
+  if (parseError || !doc.documentElement) {
+    if (errorBox) {
+      errorBox.textContent =
+        'XML 解析失败：' +
+        (parseError ? parseError.textContent.substring(0, 300) : '空文档');
+      errorBox.classList.remove('hidden');
+    }
+    return;
+  }
+  if (doc.documentElement.localName !== 'EInvoice') {
+    if (errorBox) {
+      errorBox.textContent = '该 XML 不是数电票（EInvoice）文档，仅展示原始内容。';
+      errorBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  const root = doc.documentElement;
+  const header = first('Header', root);
+  const data = first('EInvoiceData', root);
+  const taxInfo = first('TaxSupervisionInfo', root);
+  const signature = first('TaxBureauSignature', root);
+  const basic = first('BasicInformation', data);
+  const seller = first('SellerInformation', data);
+  const buyer = first('BuyerInformation', data);
+
+  renderDetail(header, data, taxInfo, signature, basic, seller, buyer);
+  await renderInvoiceSheet(root, header, data, taxInfo, basic, seller, buyer, paper, token);
+}
+
+let detailShown = false;
+function toggleStyle(): void {
+  detailShown = !detailShown;
+  const invoiceView = byId('invoiceView');
+  const detailView = byId('detailView');
+  const button = byId('toggleStyle') as HTMLButtonElement | null;
+  if (invoiceView) {
+    invoiceView.classList.toggle('hidden', detailShown);
+  }
+  if (detailView) {
+    detailView.classList.toggle('hidden', !detailShown);
+  }
+  if (button) {
+    button.textContent = detailShown ? '切换为票面样式' : '切换展示样式';
   }
 }
 
 window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
   const message = event.data;
-  if (!message) {
-    return;
-  }
-  if (message.type === 'update') {
-    lastXml = message.xml || '';
-    void render(lastXml);
-  } else if (message.type === 'qrImage') {
-    officialQrUrl = typeof message.dataUrl === 'string' ? message.dataUrl : '';
-    if (officialQrUrl) {
-      setStatus('官方二维码已加载');
-    }
-    if (lastXml) {
-      void render(lastXml);
-    }
-  } else if (message.type === 'exportSaved') {
-    setStatus('已保存 ' + (message.fileName || 'PDF'));
+  if (message && message.type === 'update') {
+    void render(message.xml || '');
   }
 });
 
-byId('exportPdf')?.addEventListener('click', () => {
-  void exportPdf();
-});
-
-byId('pickOfd')?.addEventListener('click', () => {
-  api.postMessage({ type: 'pickOfd' });
-});
+byId('toggleStyle')?.addEventListener('click', toggleStyle);
 
 api.postMessage({ type: 'ready' });

@@ -1,8 +1,9 @@
 # vscode-invoice-xml
 
-一个 VS Code 扩展：用 **自定义编辑器（Custom Editor）** 把数电票 XML 渲染成电子发票票面，并支持导出 PDF。
+一个 VS Code 扩展：用 **自定义编辑器（Custom Editor）** 把数电票 XML 在本地渲染成电子发票票面（或字段明细卡片），可在两种展示样式间切换。
 
 > **免责声明**：本插件只做渲染展示，不会校验，一切渲染操作只在本地进行。
+> 页面仅供展示核对，**不能作为报销或记账凭证**。二维码为依据 XML 内容推断生成，校验位统一填充 `FFFF`，并非税务部门签发的查验码，扫描或在线验证可能失败。
 
 - `viewType`: `invoiceViewer.preview`
 - `displayName`: 数电票 XML 预览
@@ -15,14 +16,13 @@
 .
 ├── src/
 │   ├── extension.ts                 # 扩展入口，注册 CustomTextEditorProvider
-│   ├── invoiceEditorProvider.ts     # Provider：发送 XML/二维码、接收并保存 PDF
-│   ├── ofdQr.ts                     # 解析 OFD（ZIP），提取官方二维码原图
+│   ├── invoiceEditorProvider.ts     # Provider：创建 Webview、通过 postMessage 发送 XML
 │   └── webview/
-│       ├── invoiceHtml.ts           # Webview 页面结构与票面 CSS
-│       └── invoiceWebview.ts        # 前端：解析 XML、渲染票面、导出 PDF
+│       ├── invoiceHtml.ts           # Webview 页面结构、警示条、两种样式的 CSS
+│       └── invoiceWebview.ts        # 前端：解析 XML、渲染两种样式、切换、推断二维码
 ├── dist/                            # Webpack 打包产物（git 忽略）
 │   ├── extension.js
-│   └── webview/invoiceWebview.js    # 自包含前端 bundle（html2canvas + jsPDF）
+│   └── webview/invoiceWebview.js    # 自包含前端 bundle（qrcode）
 ├── temp/                            # 样本发票（git 忽略）
 ├── .vscode/                         # launch.json / tasks.json
 ├── package.json
@@ -36,7 +36,7 @@
 
 ```bash
 cd vscode-invoice-xml
-npm install          # 安装依赖（含 html2canvas / jsPDF）
+npm install          # 安装依赖（含 qrcode）
 npm run compile      # 先清理 dist，再 Webpack 编译两个 bundle
 npm run watch        # 可选：监听文件变化并自动重新编译
 npm run typecheck    # 可选：仅做 TypeScript 类型检查
@@ -49,18 +49,20 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
 2. 按 `F5`（或运行调试配置「运行扩展（Run Extension）」）启动扩展开发宿主。
 3. 在弹出的**新窗口**（标题带 `[Extension Development Host]`）中，右键 `temp/` 下的任一示例 XML，选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
    也可以在命令面板执行 `View: Reopen Editor With...` 后选择该编辑器。
-4. Webview 按**官方 210×140mm 版式**把 `EInvoice` 还原成票样：按票宽百分比绝对定位的红色细线、标题处的监制章与税务机关、竖排「购买方信息 / 销售方信息」、项目名称/规格型号/单位/数量/单价/金额/税率/税额明细、价税合计大写/小写、备注格、开票人；底部可展开查看原始 XML。XML 变更时票面自动刷新。
-5. **二维码**：打开 XML 时会自动在同目录查找包含相同发票号的 `.ofd` 文件，提取其中的官方二维码原图（含中心「税」字 Logo）；若没有 OFD，也可点工具栏的 **从 OFD 加载二维码** 手动选择。两者都没有时，回退到按官方 8 段式 `01,32,,发票号码,价税合计,YYYYMMDD,,随机码` 代码生成（末段随机码因 XML 中不存在而留空）。
-6. 点击票面右上方的 **导出 PDF**：生成 **210×140mm 横向**单页 PDF（与票样同版式），弹出保存对话框，默认文件名为同名 `.pdf`。
+4. 页面顶部有**醒目警示条**（与切换按钮并排），说明仅供展示核对、二维码为推断生成且校验位统一填充 `FFFF`、在线验证可能失败。
+5. Webview 提供**两种展示样式**，点顶部 **切换展示样式** 按钮互相切换：
+   - **票面样式**（默认）：按官方 210×140mm 版式把 `EInvoice` 还原成票样——红色细线、监制章与税务机关、竖排购销方标签、项目明细、价税合计大写/小写、备注、开票人。
+   - **明细样式**：首次提交版本的字段卡片展示——基本信息、购销双方、金额合计、项目明细表、签章与监管。
+   - 两种方式底部都可展开查看原始 XML；XML 变更时自动刷新。
+6. **二维码**：依据 XML 内容按官方 8 段式 `01,32,,发票号码,价税合计,YYYYMMDD,,FFFF` 推断生成，**末段校验位统一填 `FFFF`**，不含中心 Logo，不是税务部门签发的查验码，扫描/在线验证可能失败。
 
 > `priority` 为 `option`，因此双击 XML 仍默认使用文本编辑器；需要通过「打开方式」选择本预览器。
 
-## 关于导出的 PDF
+## 关于凭证与验证
 
-- 由 `html2canvas` 把票面渲染为高清图像（2 倍像素密度），再由 `jsPDF` 写入 210×140mm 横向 PDF；视觉还原度高，典型样本约 190 KB。
-- 这份 PDF 是**图像型 PDF**，文字不可选中/搜索。若需要可选中文字的 PDF，需要改为服务端或嵌入中文字体的 pdfkit 方案。
-- **二维码来源优先级**：① XML 同目录的 OFD（按发票号匹配）→ ② 手动选择的 OFD → ③ 代码生成的 8 段式。OFD 中的 `_ewm.png` 是税务部门签发的原始二维码，含中心「税」字 Logo，解码内容为 `01,32,,发票号码,价税合计,开票日期,,随机码`（第 8 段随机码仅 OFD 中有）。
-- 仅有 XML、无 OFD 时生成的二维码第 8 段随机码留空、也无中心 Logo；它仅用于视觉还原，不是原始查验码。监制章文字取自 XML 的税务机关字段，不代表真实签章或发票法律效力。
+- 本页面**仅供展示核对，不能作为报销或记账凭证**；监制章仅在票面样式中作视觉示意，取自 XML 的税务机关字段，不代表真实签章或发票法律效力。
+- 二维码由 XML 推断生成，第 8 段校验位统一填充 `FFFF`，并非真实查验码；扫描或在线验证可能失败。如需真实查验，请使用税务部门官方渠道或原始 PDF/OFD。
+- 本插件**不提供导出 PDF**，所有渲染只在本地 Webview 中显示，不做任何校验或网络请求。
 
 ## 许可证
 

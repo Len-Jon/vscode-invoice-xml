@@ -43,7 +43,7 @@ const extensionConfig = {
   infrastructureLogging: { level: 'log' }
 };
 
-/** Webview（浏览器）侧的打包配置：包含 html2canvas 与 jsPDF */
+/** Webview（浏览器）侧的打包配置：包含 qrcode（二维码推断生成） */
 /** @type {import('webpack').Configuration} */
 const webviewConfig = {
   name: 'webview',
