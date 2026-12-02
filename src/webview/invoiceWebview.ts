@@ -706,7 +706,7 @@ document.querySelectorAll<HTMLElement>('.copyable').forEach((el) => {
 // 模拟发票样式默认收起；用户点击免责声明里的按钮后展开。
 let mockShown = document.body.dataset.showMock === 'true';
 function applyMock(): void {
-  byId('invoiceView')?.classList.toggle('hidden', !mockShown);
+  byId('invoiceView')?.classList.toggle('collapsed', !mockShown);
   const button = byId('showMock');
   if (button) {
     button.textContent = mockShown ? '收起模拟发票样式' : '查看模拟发票样式';

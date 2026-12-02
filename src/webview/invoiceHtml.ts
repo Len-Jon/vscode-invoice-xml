@@ -71,11 +71,20 @@ export function getInvoiceHtml(
   }
   .hidden { display: none; }
 
+  /* 头部固定在页面最顶部 */
+  .topbar-wrap { max-width: 1080px; margin: 0 auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+
   /* 模拟发票与字段明细共用同一容器宽度 */
   .view-area { max-width: 1080px; margin: 0 auto; }
 
   /* ── 样式一：官方票面 210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
-  .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
+  .sheet-wrap {
+    overflow: hidden; padding-bottom: 20px;
+    max-height: 1400px; opacity: 1;
+    transition: max-height .32s ease, opacity .24s ease;
+  }
+  .sheet-wrap.collapsed { max-height: 0; opacity: 0; padding-bottom: 0; }
   .invoice {
     position: relative; width: 100%; height: auto; aspect-ratio: 210 / 140;
     background: #fff; color: var(--ink);
@@ -101,7 +110,6 @@ export function getInvoiceHtml(
 
   /* ── 字段明细卡片 ── */
   .wrap { width: 100%; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
   .topbar h1 { font-size: 20px; font-weight: 650; margin: 0; }
   .badge {
     display: inline-block; padding: 4px 12px; border-radius: 999px;
@@ -159,6 +167,13 @@ export function getInvoiceHtml(
 </style>
 </head>
 <body data-show-mock="${showMockInvoice ? 'true' : 'false'}">
+<div class="topbar-wrap">
+<header class="topbar">
+  <h1>xml格式数电发票预览插件</h1>
+  <span class="badge" id="typeBadge">—</span>
+</header>
+</div>
+
 <div class="toolbar">
   <div class="notice">
     <strong>仅供展示核对，不能作为报销或记账凭证。</strong>
@@ -173,13 +188,8 @@ export function getInvoiceHtml(
 <div id="errorBox" class="error hidden"></div>
 
 <div class="view-area">
-<header class="topbar">
-  <h1>xml格式数电发票预览插件</h1>
-  <span class="badge" id="typeBadge">—</span>
-</header>
-
 <!-- 模拟发票样式：默认收起，点击免责声明里的按钮展开 -->
-<div id="invoiceView" class="sheet-wrap hidden">
+<div id="invoiceView" class="sheet-wrap collapsed">
   <article id="invoiceSheet" class="invoice"></article>
 </div>
 
