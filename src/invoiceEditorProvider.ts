@@ -35,14 +35,14 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
       'invoiceWebview.js'
     );
     const nonce = crypto.randomBytes(16).toString('base64');
-    const defaultStyle = vscode.workspace
+    const showMockInvoice = vscode.workspace
       .getConfiguration('invoiceViewer')
-      .get<string>('defaultStyle', 'invoice');
+      .get<boolean>('showMockInvoiceByDefault', false);
     webviewPanel.webview.html = getInvoiceHtml(
       webviewPanel.webview,
       webviewPanel.webview.asWebviewUri(scriptUri),
       nonce,
-      defaultStyle
+      showMockInvoice
     );
 
     const postXml = (): void => {

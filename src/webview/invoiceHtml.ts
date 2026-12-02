@@ -9,7 +9,7 @@ export function getInvoiceHtml(
   webview: vscode.Webview,
   scriptUri: vscode.Uri,
   nonce: string,
-  defaultStyle: string
+  showMockInvoice: boolean
 ): string {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -41,18 +41,16 @@ export function getInvoiceHtml(
   }
   .toolbar {
     position: sticky; top: 0; z-index: 5;
-    display: flex; align-items: stretch; gap: 12px;
+    display: flex; align-items: center; gap: 12px;
     padding: 8px 0 12px; margin-bottom: 4px;
     background: var(--bg);
   }
   .toolbar button {
-    flex: 0 0 auto;
-    width: 116px;
-    display: flex; align-items: center; justify-content: center;
+    flex: 0 0 auto; max-width: 200px;
     background: var(--vscode-button-background, #0e639c);
     color: var(--vscode-button-foreground, #fff);
-    border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer;
-    font-family: inherit; font-size: 12px;
+    border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer;
+    font-family: inherit; font-size: 12px; line-height: 1.4;
   }
   .toolbar button:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
   .notice {
@@ -63,6 +61,7 @@ export function getInvoiceHtml(
     border-radius: 6px; padding: 6px 12px; font-size: 12px; line-height: 1.5;
   }
   .notice strong { color: var(--vscode-inputValidation-errorForeground, var(--red)); }
+  .setting-hint { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
   .error {
     border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
     background: var(--vscode-inputValidation-errorBackground, rgba(190,17,0,.1));
@@ -70,7 +69,7 @@ export function getInvoiceHtml(
   }
   .hidden { display: none; }
 
-  /* 两种样式共用同一容器宽度，切换时左右边界不跳动 */
+  /* 模拟发票与字段明细共用同一容器宽度 */
   .view-area { max-width: 1080px; margin: 0 auto; }
 
   /* ── 样式一：官方票面 210:140 比例，坐标按官方 mm 折算为票宽百分比 ── */
@@ -98,9 +97,9 @@ export function getInvoiceHtml(
   .fs-small { font-size: 1.34cqw; }
   .fs-seal { font-size: 1.0cqw; }
 
-  /* ── 样式二：字段明细卡片（首次提交版本） ── */
+  /* ── 字段明细卡片 ── */
   .wrap { width: 100%; }
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
   .topbar h1 { font-size: 20px; font-weight: 650; margin: 0; }
   .badge {
     display: inline-block; padding: 4px 12px; border-radius: 999px;
@@ -157,31 +156,31 @@ export function getInvoiceHtml(
 
 </style>
 </head>
-<body data-default-style="${defaultStyle === 'detail' ? 'detail' : 'invoice'}">
+<body data-show-mock="${showMockInvoice ? 'true' : 'false'}">
 <div class="toolbar">
   <div class="notice">
     <strong>仅供展示核对，不能作为报销或记账凭证。</strong>
     二维码为依据 XML 内容推断生成，校验位统一填充 <code>FFFF</code>，
     并非税务部门签发的查验码，扫描或在线验证可能失败。
+    <span class="setting-hint">如需默认展开模拟发票样式，可在设置中把 <code>invoiceViewer.showMockInvoiceByDefault</code> 改为 true。</span>
   </div>
-  <button id="toggleStyle" type="button">当前为票面样式</button>
+  <button id="showMock" type="button">我已知晓，查看模拟发票样式</button>
 </div>
 
 <div id="errorBox" class="error hidden"></div>
 
 <div class="view-area">
+<!-- 模拟发票样式：默认收起，点击免责声明里的按钮展开 -->
+<div id="invoiceView" class="sheet-wrap hidden">
+  <article id="invoiceSheet" class="invoice"></article>
+</div>
+
+<!-- 字段明细卡片：常显 -->
+<div id="detailView" class="wrap">
 <header class="topbar">
   <h1>xml格式数电发票预览插件</h1>
   <span class="badge" id="typeBadge">—</span>
 </header>
-
-<!-- 样式一：官方票面 -->
-<div id="invoiceView" class="sheet-wrap">
-  <article id="invoiceSheet" class="invoice"></article>
-</div>
-
-<!-- 样式二：字段明细卡片（首次提交版本） -->
-<div id="detailView" class="wrap hidden">
   <section class="card">
     <h2>基本信息</h2>
     <div class="grid">

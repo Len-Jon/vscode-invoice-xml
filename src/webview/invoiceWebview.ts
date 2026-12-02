@@ -703,21 +703,21 @@ document.querySelectorAll<HTMLElement>('.copyable').forEach((el) => {
   });
 });
 
-let detailShown = document.body.dataset.defaultStyle === 'detail';
-function applyStyle(): void {
-  byId('invoiceView')?.classList.toggle('hidden', detailShown);
-  byId('detailView')?.classList.toggle('hidden', !detailShown);
-  const button = byId('toggleStyle');
+// 模拟发票样式默认收起；用户点击免责声明里的按钮后展开。
+let mockShown = document.body.dataset.showMock === 'true';
+function applyMock(): void {
+  byId('invoiceView')?.classList.toggle('hidden', !mockShown);
+  const button = byId('showMock');
   if (button) {
-    button.textContent = detailShown ? '当前为明细样式' : '当前为票面样式';
+    button.textContent = mockShown ? '收起模拟发票样式' : '我已知晓，查看模拟发票样式';
   }
 }
-applyStyle();
+applyMock();
 
-function toggleStyle(): void {
-  detailShown = !detailShown;
-  applyStyle();
-}
+byId('showMock')?.addEventListener('click', () => {
+  mockShown = !mockShown;
+  applyMock();
+});
 
 window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
   const message = event.data;
@@ -727,7 +727,5 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
     copyToast('已复制：' + (message.text || ''));
   }
 });
-
-byId('toggleStyle')?.addEventListener('click', toggleStyle);
 
 api.postMessage({ type: 'ready' });
