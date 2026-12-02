@@ -709,7 +709,7 @@ function applyMock(): void {
   byId('invoiceView')?.classList.toggle('hidden', !mockShown);
   const button = byId('showMock');
   if (button) {
-    button.textContent = mockShown ? '收起模拟发票样式' : '我已知晓，查看模拟发票样式';
+    button.textContent = mockShown ? '收起模拟发票样式' : '查看模拟发票样式';
   }
 }
 applyMock();

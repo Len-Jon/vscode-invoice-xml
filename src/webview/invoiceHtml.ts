@@ -41,15 +41,17 @@ export function getInvoiceHtml(
   }
   .toolbar {
     position: sticky; top: 0; z-index: 5;
-    display: flex; align-items: center; gap: 12px;
+    display: flex; align-items: stretch; gap: 12px;
     padding: 8px 0 12px; margin-bottom: 4px;
     background: var(--bg);
   }
   .toolbar button {
-    flex: 0 0 auto; max-width: 200px;
+    flex: 0 0 140px; width: 140px; align-self: stretch;
+    display: flex; align-items: center; justify-content: center;
+    white-space: nowrap;
     background: var(--vscode-button-background, #0e639c);
     color: var(--vscode-button-foreground, #fff);
-    border: none; border-radius: 4px; padding: 8px 12px; cursor: pointer;
+    border: none; border-radius: 4px; padding: 6px 12px; cursor: pointer;
     font-family: inherit; font-size: 12px; line-height: 1.4;
   }
   .toolbar button:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
@@ -162,14 +164,20 @@ export function getInvoiceHtml(
     <strong>仅供展示核对，不能作为报销或记账凭证。</strong>
     二维码为依据 XML 内容推断生成，校验位统一填充 <code>FFFF</code>，
     并非税务部门签发的查验码，扫描或在线验证可能失败。
+    点击右侧按钮即视为您已知晓上述说明。
     <span class="setting-hint">如需默认展开模拟发票样式，可在设置中把 <code>invoiceViewer.showMockInvoiceByDefault</code> 改为 true。</span>
   </div>
-  <button id="showMock" type="button">我已知晓，查看模拟发票样式</button>
+  <button id="showMock" type="button">查看模拟发票样式</button>
 </div>
 
 <div id="errorBox" class="error hidden"></div>
 
 <div class="view-area">
+<header class="topbar">
+  <h1>xml格式数电发票预览插件</h1>
+  <span class="badge" id="typeBadge">—</span>
+</header>
+
 <!-- 模拟发票样式：默认收起，点击免责声明里的按钮展开 -->
 <div id="invoiceView" class="sheet-wrap hidden">
   <article id="invoiceSheet" class="invoice"></article>
@@ -177,10 +185,6 @@ export function getInvoiceHtml(
 
 <!-- 字段明细卡片：常显 -->
 <div id="detailView" class="wrap">
-<header class="topbar">
-  <h1>xml格式数电发票预览插件</h1>
-  <span class="badge" id="typeBadge">—</span>
-</header>
   <section class="card">
     <h2>基本信息</h2>
     <div class="grid">
