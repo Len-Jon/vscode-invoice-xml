@@ -137,8 +137,6 @@ export function getInvoiceHtml(
     list-style: none; user-select: none; display: inline-block;
   }
   .signature-more > summary::-webkit-details-marker { display: none; }
-  .signature-more > summary::before { content: '▸ '; }
-  .signature-more[open] > summary::before { content: '▾ '; }
   .signature-more > .signature-value { margin-top: 10px; }
   .signature-value {
     font-family: var(--vscode-editor-font-family, monospace); font-size: 11px;
@@ -295,7 +293,7 @@ export function getInvoiceHtml(
       <div class="field"><span>签名算法</span><strong id="signatureAlgorithm">—</strong></div>
     </div>
     <details class="signature-more">
-      <summary>签名值（点击展开，可点击复制）</summary>
+      <summary>签名值</summary>
       <div id="signatureValue" class="signature-value copyable" title="点击复制">—</div>
     </details>
   </section>

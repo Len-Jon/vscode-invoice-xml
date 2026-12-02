@@ -723,7 +723,9 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
   if (message && message.type === 'update') {
     void render(message.xml || '');
   } else if (message && message.type === 'copied') {
-    copyToast('已复制：' + (message.text || ''));
+    // 内容过长（如签名值）时 toast 只显示「已复制」，避免撑满屏幕
+    const copied = message.text || '';
+    copyToast(copied.length > 40 ? '已复制' : '已复制：' + copied);
   }
 });
 
