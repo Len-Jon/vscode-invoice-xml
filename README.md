@@ -23,7 +23,6 @@
 ├── dist/                            # Webpack 打包产物（git 忽略）
 │   ├── extension.js
 │   └── webview/invoiceWebview.js    # 自包含前端 bundle（qrcode）
-├── temp/                            # 样本发票（git 忽略）
 ├── .vscode/                         # launch.json / tasks.json
 ├── package.json
 ├── tsconfig.json
@@ -47,7 +46,7 @@ npm run package      # 生产模式打包（发布前 / prepublish 自动执行�
 
 1. 用 VS Code 打开本项目目录。
 2. 按 `F5`（或运行调试配置「运行扩展（Run Extension）」）启动扩展开发宿主。
-3. 在弹出的**新窗口**（标题带 `[Extension Development Host]`）中，右键 `temp/` 下的任一示例 XML，选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
+3. 在弹出的**新窗口**（标题带 `[Extension Development Host]`）中，准备一个你自己的数电票 XML 文件（例如从税务系统下载或收到的发票 XML），右键该文件选择 **Open With…（打开方式…）** → **数电票 XML 预览**；
    也可以在命令面板执行 `View: Reopen Editor With...` 后选择该编辑器。
    - 此外，扩展会在打开 XML 时读取开头内容：若发现 `<EInvoice>` 根标签，会按设置推荐用本插件打开（见下方「打开 EInvoice 时的推荐行为」）。
 4. 页面顶部有**醒目警示条**（与切换按钮并排），说明仅供展示核对、二维码为推断生成且校验位统一填充 `FFFF`、在线验证可能失败。
@@ -122,7 +121,7 @@ git push origin v0.0.1
 ```bash
 npm install
 npm run package                        # 生产模式构建 dist/（vscode:prepublish 也会调用）
-npx --yes @vscode/vsce@latest ls       # 查看会被打进扩展的文件，确认没有把 temp/ 等打进去
+npx --yes @vscode/vsce@latest ls       # 查看会被打进扩展的文件，确认没有把本地样本、个人文件等打进去
 npx --yes @vscode/vsce@latest package  # 生成 vscode-invoice-xml-0.0.1.vsix
 ```
 
