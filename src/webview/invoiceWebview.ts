@@ -97,13 +97,50 @@ function percent(raw: string): string {
   return (n * 100).toFixed(2).replace(/\.00$/, '') + '%';
 }
 
-function addCell(row: HTMLTableRowElement, value: string, className?: string): void {
-  const td = document.createElement('td');
-  td.textContent = value && value !== '' ? value : NONE;
+function addCell(row: HTMLElement, value: string, className?: string): void {
+  const cell = document.createElement('span');
+  cell.textContent = value && value !== '' ? value : NONE;
   if (className) {
-    td.className = className;
+    cell.className = className;
   }
-  row.appendChild(td);
+  row.appendChild(cell);
+}
+
+/** 按发票号码生成一个确定性的方格图案，仅作查验码示意，不承载真实数据。 */
+function renderQr(seed: string): void {
+  const holder = byId('invQr');
+  if (!holder) {
+    return;
+  }
+  clear(holder);
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const finder = (col: number, row: number): number | null => {
+    const inBox = (c0: number, r0: number): number | null => {
+      if (col < c0 || col > c0 + 6 || row < r0 || row > r0 + 6) {
+        return null;
+      }
+      const dx = Math.abs(col - (c0 + 3));
+      const dy = Math.abs(row - (r0 + 3));
+      return dx === 3 || dy === 3 || dx <= 1 || dy <= 1 ? 1 : 0;
+    };
+    return inBox(0, 0) ?? inBox(14, 0) ?? inBox(0, 14);
+  };
+  for (let row = 0; row < 21; row++) {
+    for (let col = 0; col < 21; col++) {
+      const cell = document.createElement('i');
+      hash = (Math.imul(hash, 1103515245) + 12345) & 0x7fffffff;
+      const pattern = finder(col, row);
+      const on = pattern === null ? (hash >> 8) % 100 < 45 : pattern === 1;
+      if (on) {
+        cell.className = 'on';
+      }
+      holder.appendChild(cell);
+    }
+  }
 }
 
 function clear(node: Element): void {
@@ -154,6 +191,7 @@ function render(xml: string): void {
   const eiid = text('EIid', header);
   const number = text('InvoiceNumber', taxInfo);
   const kind = labelName('GeneralOrSpecialVAT', header);
+  renderQr(number !== NONE ? number : eiid);
   put('invoiceTitle', kind !== NONE ? '电子发票（' + kind + '）' : '电子发票');
   put('invoiceNumber', number !== NONE ? number : eiid);
   put('issueDate', text('IssueTime', taxInfo));
@@ -186,16 +224,17 @@ function render(xml: string): void {
   clear(tbody);
   const items = all('IssuItemInformation', data);
   if (!items.length) {
-    const row = document.createElement('tr');
-    const cell = document.createElement('td');
-    cell.colSpan = 8;
-    cell.className = 'empty';
+    const row = document.createElement('div');
+    row.className = 'tr item';
+    const cell = document.createElement('span');
+    cell.style.gridColumn = '1 / -1';
     cell.textContent = '暂无明细';
     row.appendChild(cell);
     tbody.appendChild(row);
   }
   items.forEach((item) => {
-    const row = document.createElement('tr');
+    const row = document.createElement('div');
+    row.className = 'tr item';
     const nameCell = document.createElement('td');
     nameCell.textContent = text('ItemName', item);
     const code = text('TaxClassificationCode', item);

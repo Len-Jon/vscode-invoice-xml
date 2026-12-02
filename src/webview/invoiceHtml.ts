@@ -23,6 +23,8 @@ export function getInvoiceHtml(
     --bg: var(--vscode-editor-background);
     --panel: var(--vscode-editorWidget-background, var(--vscode-editor-background));
     --border: var(--vscode-panel-border, rgba(128,128,128,0.35));
+    --red: #b42a2a;
+    --seal: #d4332c;
   }
   * { box-sizing: border-box; }
   body {
@@ -58,61 +60,64 @@ export function getInvoiceHtml(
   }
   .hidden { display: none; }
   .sheet-wrap { overflow-x: auto; padding-bottom: 20px; }
-  .sheet {
-    width: 794px; min-height: 1123px; margin: 0 auto;
-    background: #fff; color: #1b1b1b;
-    padding: 34px 40px 28px;
-    border: 1px solid #b9b9b9;
-    font-family: "PingFang SC", "Microsoft YaHei", "SimSun", sans-serif;
+
+  /* 官方版式票样：210:140mm 横向，红细线，楷体 */
+  .invoice {
+    position: relative; width: 794px; height: 529px; margin: 0 auto;
+    background: #fff; color: #1a1a1a; border: 1px solid var(--red);
+    font-family: KaiTi, STKaiti, "楷体", SimSun, serif; font-size: 11px;
   }
-  .sheet-top {
-    display: grid; grid-template-columns: 118px 1fr 260px;
-    align-items: center; gap: 10px;
-    border-bottom: 2px solid #9c1c1c; padding-bottom: 12px;
+  .inv-top { height: 86px; display: grid; grid-template-columns: 110px 1fr 230px; }
+  .inv-qr {
+    width: 63px; height: 63px; margin: 8px 0 0 12px;
+    display: grid; grid-template-columns: repeat(21, 3px); grid-template-rows: repeat(21, 3px);
   }
-  .brand { color: #9c1c1c; font-size: 12px; letter-spacing: .14em; line-height: 1.6; }
-  .sheet h1 { margin: 0; font-size: 23px; font-weight: 700; color: #9c1c1c; text-align: center; letter-spacing: .04em; }
-  .subtitle { text-align: center; font-size: 11px; color: #777; margin-top: 4px; }
-  .meta { font-size: 12px; line-height: 1.9; text-align: right; }
-  .meta strong { font-variant-numeric: tabular-nums; }
-  .parties { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #6f6f6f; margin-top: 14px; }
-  .party-box { padding: 10px 12px; min-width: 0; }
-  .party-box + .party-box { border-left: 1px solid #6f6f6f; }
-  .party-label { color: #9c1c1c; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
-  .party-row { display: flex; gap: 8px; font-size: 12px; margin: 3px 0; }
-  .party-row span { color: #666; min-width: 76px; flex: none; }
-  .party-row b { font-weight: 600; overflow-wrap: anywhere; }
-  table.items { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12px; }
-  table.items th, table.items td { border: 1px solid #6f6f6f; padding: 7px 6px; text-align: left; vertical-align: top; }
-  table.items th { background: #f7f3f3; color: #7a1f1f; font-weight: 700; white-space: nowrap; }
-  table.items td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .code { display: block; color: #888; font-size: 10px; margin-top: 3px; }
-  .totals {
-    display: flex; justify-content: flex-end; gap: 28px;
-    border: 1px solid #6f6f6f; border-top: none; padding: 8px 12px; font-size: 12px;
+  .inv-qr i { display: block; }
+  .inv-qr i.on { background: #111; }
+  .qr-note { font-size: 9px; color: #555; margin: 2px 0 0 12px; }
+  .inv-titles { text-align: center; padding-top: 12px; }
+  .inv-titles h1 {
+    margin: 0; display: inline-block; font-size: 22px; font-weight: 700; color: var(--red);
+    border-bottom: 2px solid var(--red); padding-bottom: 2px; letter-spacing: .04em;
   }
-  .totals b { font-variant-numeric: tabular-nums; }
-  .grand {
-    display: flex; align-items: baseline; gap: 10px;
-    border: 1px solid #6f6f6f; border-top: none; padding: 10px 12px; font-size: 13px;
+  .inv-sub { font-size: 10px; color: #777; margin-top: 4px; }
+  .inv-meta { font-size: 11px; line-height: 1.8; padding: 12px 12px 0 0; text-align: right; }
+  .inv-meta b { font-weight: 600; }
+  .inv-body { height: calc(100% - 86px); border-top: 1px solid var(--red); display: flex; flex-direction: column; }
+  .party-row { display: grid; grid-template-columns: 20px 1fr 20px 1fr; height: 64px; border-bottom: 1px solid var(--red); }
+  .vlabel {
+    writing-mode: vertical-rl; text-orientation: upright; color: var(--red);
+    text-align: center; border-right: 1px solid var(--red);
+    font-size: 10px; letter-spacing: 2px; padding: 4px 0;
   }
-  .grand .label { color: #555; white-space: nowrap; }
-  .grand .cn { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
-  .grand .money { color: #9c1c1c; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .footer { position: relative; margin-top: 20px; min-height: 165px; font-size: 12px; line-height: 1.9; }
-  .footer-row { display: flex; gap: 26px; flex-wrap: wrap; }
-  .footer b { font-weight: 600; }
-  .remark { color: #444; }
+  .pinfo { padding: 5px 8px; border-right: 1px solid var(--red); line-height: 1.55; overflow: hidden; }
+  .pinfo .sub { color: #444; }
+  .pinfo b { font-weight: 600; }
+  .grid-table { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .tr { display: grid; grid-template-columns: 2.2fr 1fr .5fr .5fr .9fr .9fr .9fr .9fr; border-bottom: 1px solid var(--red); }
+  .tr > * { border-right: 1px solid var(--red); padding: 4px 5px; overflow: hidden; }
+  .tr > *:last-child { border-right: none; }
+  .tr.head { color: var(--red); height: 22px; }
+  .tr.item { min-height: 24px; }
+  .tr .code { display: block; font-size: 9px; color: #777; }
+  .tr.spacer { flex: 1; border-bottom: 1px solid var(--red); }
+  .tr.sum { height: 22px; }
+  .tr.grand { height: 23px; grid-template-columns: 1.1fr 2fr .8fr 1.2fr; }
+  .tr.grand .label { color: #444; }
+  .tr.grand .money { color: var(--red); font-weight: 700; font-size: 13px; }
+  .tr.remark { height: 76px; grid-template-columns: 20px 1fr; }
+  .tr.signer { height: 22px; grid-template-columns: 1fr 1fr; }
+  .tr.signer b { font-weight: 600; }
   .seal {
-    position: absolute; right: 12px; bottom: 4px;
-    width: 132px; height: 132px; border: 3px double rgba(160, 28, 28, .72); border-radius: 50%;
-    color: rgba(160, 28, 28, .85); text-align: center;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    transform: rotate(-14deg); font-size: 12px; pointer-events: none;
+    position: absolute; left: 49%; top: 16px;
+    width: 78px; height: 78px; border: 3px double var(--seal); border-radius: 50%;
+    color: var(--seal); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    transform: rotate(-12deg); pointer-events: none; opacity: .92;
   }
-  .seal .seal-name { font-size: 11px; max-width: 110px; line-height: 1.3; overflow-wrap: anywhere; }
-  .seal .seal-text { font-size: 16px; font-weight: 700; margin-top: 6px; letter-spacing: .1em; }
-  .seal .seal-note { font-size: 9px; margin-top: 4px; }
+  .seal .n { font-size: 9px; max-width: 76px; line-height: 1.25; overflow-wrap: anywhere; }
+  .seal .t { font-size: 14px; font-weight: 700; margin-top: 4px; }
+  .seal .s { font-size: 8px; margin-top: 3px; }
   details.raw {
     max-width: 794px; margin: 0 auto; border: 1px solid var(--border);
     border-radius: 8px; background: var(--panel);
@@ -127,7 +132,7 @@ export function getInvoiceHtml(
 </head>
 <body>
 <div class="toolbar">
-  <span class="hint">只读预览 · 数据来自 XML · PDF 为票面高清图像</span>
+  <span class="hint">只读预览 · 按官方 210×140mm 版式还原 · PDF 为票面高清图像</span>
   <span class="status" id="exportStatus"></span>
   <button id="exportPdf" type="button">导出 PDF</button>
 </div>
@@ -135,74 +140,73 @@ export function getInvoiceHtml(
 <div id="errorBox" class="error hidden"></div>
 
 <div class="sheet-wrap">
-  <article id="invoiceSheet" class="sheet">
-    <header class="sheet-top">
-      <div class="brand">数 电 票<br>电子发票</div>
+  <article id="invoiceSheet" class="invoice">
+    <header class="inv-top">
       <div>
-        <h1 id="invoiceTitle">电子发票</h1>
-        <div class="subtitle">全面数字化的电子发票</div>
+        <div class="inv-qr" id="invQr"></div>
+        <div class="qr-note">查验码示意</div>
       </div>
-      <div class="meta">
-        <div>发票号码：<strong id="invoiceNumber">—</strong></div>
-        <div>开票日期：<strong id="issueDate">—</strong></div>
-        <div>发票种类：<strong id="invoiceKind">—</strong></div>
+      <div class="inv-titles">
+        <h1 id="invoiceTitle">电子发票</h1>
+        <div class="inv-sub">全面数字化的电子发票 · <span id="invoiceKind">—</span></div>
+      </div>
+      <div class="inv-meta">
+        <div>发票号码：<b id="invoiceNumber">—</b></div>
+        <div>开票日期：<b id="issueDate">—</b></div>
       </div>
     </header>
 
-    <section class="parties">
-      <div class="party-box">
-        <div class="party-label">购买方</div>
-        <div class="party-row"><span>名称</span><b id="buyerName">—</b></div>
-        <div class="party-row"><span>纳税人识别号</span><b id="buyerId">—</b></div>
-        <div class="party-row"><span>地址电话</span><b id="buyerAddrTel">—</b></div>
-        <div class="party-row"><span>开户行及账号</span><b id="buyerBankAccount">—</b></div>
+    <div class="inv-body">
+      <div class="party-row">
+        <div class="vlabel">购买方信息</div>
+        <div class="pinfo">
+          <div>名称：<b id="buyerName">—</b></div>
+          <div>统一社会信用代码/纳税人识别号：<b id="buyerId">—</b></div>
+          <div class="sub">地址电话：<b id="buyerAddrTel">—</b></div>
+          <div class="sub">开户行及账号：<b id="buyerBankAccount">—</b></div>
+        </div>
+        <div class="vlabel">销售方信息</div>
+        <div class="pinfo">
+          <div>名称：<b id="sellerName">—</b></div>
+          <div>统一社会信用代码/纳税人识别号：<b id="sellerId">—</b></div>
+          <div class="sub">地址电话：<b id="sellerAddrTel">—</b></div>
+          <div class="sub">开户行及账号：<b id="sellerBankAccount">—</b></div>
+        </div>
       </div>
-      <div class="party-box">
-        <div class="party-label">销售方</div>
-        <div class="party-row"><span>名称</span><b id="sellerName">—</b></div>
-        <div class="party-row"><span>纳税人识别号</span><b id="sellerId">—</b></div>
-        <div class="party-row"><span>地址电话</span><b id="sellerAddrTel">—</b></div>
-        <div class="party-row"><span>开户行及账号</span><b id="sellerBankAccount">—</b></div>
+
+      <div class="grid-table">
+        <div class="tr head">
+          <span>项目名称</span><span>规格型号</span><span>单位</span><span>数量</span>
+          <span>单价</span><span>金额</span><span>税率/征收率</span><span>税额</span>
+        </div>
+        <div id="itemsBody" class="items-area"></div>
+        <div class="tr spacer"></div>
+        <div class="tr sum">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span id="totalWithoutTax">—</span><span id="totalTax">—</span>
+        </div>
+        <div class="tr grand">
+          <span class="label">价税合计（大写）</span>
+          <span id="amountChinese">—</span>
+          <span class="label">（小写）</span>
+          <span class="money" id="totalIncluded">—</span>
+        </div>
+        <div class="tr remark">
+          <span class="vlabel">备注</span>
+          <span id="remark">—</span>
+        </div>
+        <div class="tr signer">
+          <span>开票人：<b id="drawer">—</b></span>
+          <span>签名时间：<b id="signatureTime">—</b></span>
+        </div>
       </div>
-    </section>
-
-    <table class="items">
-      <thead>
-        <tr>
-          <th>项目名称</th><th>单位</th><th>数量</th><th>单价</th>
-          <th>金额</th><th>税率</th><th>税额</th><th>价税合计</th>
-        </tr>
-      </thead>
-      <tbody id="itemsBody"></tbody>
-    </table>
-
-    <div class="totals">
-      <div>合计金额：<b id="totalWithoutTax">—</b></div>
-      <div>合计税额：<b id="totalTax">—</b></div>
     </div>
-    <div class="grand">
-      <span class="label">价税合计（大写）</span>
-      <span class="cn" id="amountChinese">—</span>
-      <span class="label">（小写）</span>
-      <span class="money" id="totalIncluded">—</span>
-    </div>
 
-    <footer class="footer">
-      <div class="remark">备注：<span id="remark">—</span></div>
-      <div class="footer-row">
-        <span>开票人：<b id="drawer">—</b></span>
-        <span>复核人：<b id="reviewer">—</b></span>
-        <span>收款人：<b id="payee">—</b></span>
-        <span>纳税人类型：<b id="taxpayerType">—</b></span>
-      </div>
-      <div>主管税务机关：<span id="taxBureau">—</span></div>
-      <div>签名时间：<span id="signatureTime">—</span> · 签名算法：<span id="signatureAlgorithm">—</span></div>
-      <div class="seal" id="seal">
-        <span class="seal-name" id="sealName">—</span>
-        <span class="seal-text">电子签章</span>
-        <span class="seal-note">示意 · 非真实签章</span>
-      </div>
-    </footer>
+    <div class="seal" id="seal">
+      <span class="n" id="sealName">—</span>
+      <span class="t">电子签章</span>
+      <span class="s">示意 · 非真实签章</span>
+    </div>
   </article>
 </div>
 
