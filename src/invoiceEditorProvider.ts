@@ -4,6 +4,7 @@ import { getInvoiceHtml } from './webview/invoiceHtml';
 
 interface InvoiceMessage {
   type?: string;
+  text?: string;
 }
 
 /**
@@ -59,6 +60,10 @@ export class InvoiceEditorProvider implements vscode.CustomTextEditorProvider {
       (message: InvoiceMessage) => {
         if (message && message.type === 'ready') {
           postXml();
+        } else if (message && message.type === 'copy' && typeof message.text === 'string') {
+          void vscode.env.clipboard.writeText(message.text).then(() => {
+            webviewPanel.webview.postMessage({ type: 'copied', text: message.text });
+          });
         }
       }
     );

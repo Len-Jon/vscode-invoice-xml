@@ -120,11 +120,31 @@ export function getInvoiceHtml(
   .parties h2 { grid-column: 1 / -1; margin-bottom: 0; }
   .party { border-left: 2px solid var(--accent); padding-left: 14px; }
   .party h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
+  .party-more { margin-top: 10px; }
+  .party-more > summary {
+    cursor: pointer; color: var(--muted); font-size: 11px;
+    list-style: none; user-select: none; display: inline-block;
+  }
+  .party-more > summary::-webkit-details-marker { display: none; }
+  .party-more > summary::before { content: '▸ '; }
+  .party-more[open] > summary::before { content: '▾ '; }
+  .party-more > .grid { margin-top: 10px; }
   .totals { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 16px; }
   .totals > div { display: flex; flex-direction: column; gap: 4px; }
   .totals span { color: var(--muted); font-size: 11px; }
   .totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
   .totals .grand strong { color: var(--accent); }
+  .copyable {
+    cursor: pointer; width: fit-content;
+    border-bottom: 1px dashed var(--muted);
+  }
+  .copyable:hover { color: var(--accent); border-bottom-color: var(--accent); }
+  .copy-toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--vscode-button-background, #0e639c);
+    color: var(--vscode-button-foreground, #fff);
+    padding: 6px 14px; border-radius: 6px; font-size: 12px; z-index: 10;
+  }
   .chinese { margin-top: 12px; color: var(--muted); font-size: 12px; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: top; }
@@ -190,31 +210,41 @@ export function getInvoiceHtml(
       <div class="grid">
         <div class="field"><span>名称</span><strong id="sellerName">—</strong></div>
         <div class="field"><span>纳税人识别号</span><strong id="sellerId">—</strong></div>
-        <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
-        <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
-        <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
-        <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
       </div>
+      <details class="party-more">
+        <summary>地址、电话、开户行及账号</summary>
+        <div class="grid">
+          <div class="field"><span>地址</span><strong id="sellerAddr">—</strong></div>
+          <div class="field"><span>电话</span><strong id="sellerTel">—</strong></div>
+          <div class="field"><span>开户行</span><strong id="sellerBank">—</strong></div>
+          <div class="field"><span>账号</span><strong id="sellerAccount">—</strong></div>
+        </div>
+      </details>
     </div>
     <div class="party">
       <h3>购买方</h3>
       <div class="grid">
         <div class="field"><span>名称</span><strong id="buyerName">—</strong></div>
         <div class="field"><span>纳税人识别号</span><strong id="buyerId">—</strong></div>
-        <div class="field"><span>地址</span><strong id="buyerAddr">—</strong></div>
-        <div class="field"><span>电话</span><strong id="buyerTel">—</strong></div>
-        <div class="field"><span>开户行</span><strong id="buyerBank">—</strong></div>
-        <div class="field"><span>账号</span><strong id="buyerAccount">—</strong></div>
       </div>
+      <details class="party-more">
+        <summary>地址、电话、开户行及账号</summary>
+        <div class="grid">
+          <div class="field"><span>地址</span><strong id="buyerAddr">—</strong></div>
+          <div class="field"><span>电话</span><strong id="buyerTel">—</strong></div>
+          <div class="field"><span>开户行</span><strong id="buyerBank">—</strong></div>
+          <div class="field"><span>账号</span><strong id="buyerAccount">—</strong></div>
+        </div>
+      </details>
     </div>
   </section>
 
   <section class="card">
     <h2>金额合计</h2>
     <div class="totals">
-      <div><span>不含税金额</span><strong id="totalWithoutTax">—</strong></div>
-      <div><span>税额</span><strong id="totalTax">—</strong></div>
-      <div class="grand"><span>价税合计</span><strong id="totalIncluded">—</strong></div>
+      <div><span>不含税金额</span><strong id="totalWithoutTax" class="copyable" title="点击复制">—</strong></div>
+      <div><span>税额</span><strong id="totalTax" class="copyable" title="点击复制">—</strong></div>
+      <div class="grand"><span>价税合计</span><strong id="totalIncluded" class="copyable" title="点击复制">—</strong></div>
     </div>
     <div class="chinese">大写：<span id="amountChinese">—</span></div>
   </section>
@@ -245,6 +275,8 @@ export function getInvoiceHtml(
   <summary>查看原始 XML</summary>
   <pre id="rawXml"></pre>
 </details>
+
+<div id="copyToast" class="copy-toast hidden">已复制</div>
 
 <script src="${scriptUri}" nonce="${nonce}"></script>
 </body>

@@ -5,6 +5,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 interface InvoiceMessage {
   type?: string;
   xml?: string;
+  text?: string;
 }
 
 interface AddOptions {
@@ -29,6 +30,17 @@ function put(id: string, value: string): void {
   if (el) {
     el.textContent = value && value !== NONE ? value : NONE;
   }
+}
+
+/** 填入显示文本（带 ¥ / 千分位），同时保存可复制的纯数值。 */
+function putMoney(id: string, raw: string): void {
+  const el = byId(id);
+  if (!el) {
+    return;
+  }
+  const numeric = money(raw);
+  el.textContent = numeric !== NONE ? yuan(raw) : NONE;
+  el.dataset.copy = numeric !== NONE ? numeric : '';
 }
 
 function first(tag: string, root: Element | Document | null): Element | null {
@@ -563,9 +575,9 @@ function renderDetail(
   put('buyerBank', text('BuyerBankName', buyer));
   put('buyerAccount', text('BuyerBankAccNum', buyer));
 
-  put('totalWithoutTax', yuan(text('TotalAmWithoutTax', basic)));
-  put('totalTax', yuan(text('TotalTaxAm', basic)));
-  put('totalIncluded', yuan(text('TotalTax-includedAmount', basic)));
+  putMoney('totalWithoutTax', text('TotalAmWithoutTax', basic));
+  putMoney('totalTax', text('TotalTaxAm', basic));
+  putMoney('totalIncluded', text('TotalTax-includedAmount', basic));
   put('amountChinese', text('TotalTax-includedAmountInChinese', basic));
 
   const tbody = byId('itemsBody');
@@ -663,6 +675,31 @@ async function render(xml: string): Promise<void> {
   await renderInvoiceSheet(header, data, taxInfo, basic, seller, buyer, paper, token);
 }
 
+let toastTimer: number | undefined;
+function copyToast(message: string): void {
+  const toast = byId('copyToast');
+  if (!toast) {
+    return;
+  }
+  toast.textContent = message;
+  toast.classList.remove('hidden');
+  if (toastTimer !== undefined) {
+    window.clearTimeout(toastTimer);
+  }
+  toastTimer = window.setTimeout(() => toast.classList.add('hidden'), 1500);
+}
+
+// 金额合计：点击数字复制纯数值（不带 ¥ 与千分位），由扩展写入系统剪贴板。
+document.querySelectorAll<HTMLElement>('.copyable').forEach((el) => {
+  el.addEventListener('click', () => {
+    const value = el.dataset.copy || '';
+    if (!value) {
+      return;
+    }
+    api.postMessage({ type: 'copy', text: value });
+  });
+});
+
 let detailShown = false;
 function toggleStyle(): void {
   detailShown = !detailShown;
@@ -684,6 +721,8 @@ window.addEventListener('message', (event: MessageEvent<InvoiceMessage>) => {
   const message = event.data;
   if (message && message.type === 'update') {
     void render(message.xml || '');
+  } else if (message && message.type === 'copied') {
+    copyToast('已复制：' + (message.text || ''));
   }
 });
 
