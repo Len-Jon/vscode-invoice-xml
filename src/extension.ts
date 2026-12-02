@@ -67,7 +67,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 
     const choice = await vscode.window.showInformationMessage(
-      '检测到数电票 XML（<EInvoice>），是否使用「数电票 XML 预览」打开？',
+      '检测到数电发票，是否使用「数电发票 XML 预览」打开?',
       '打开预览'
     );
     if (choice === '打开预览') {

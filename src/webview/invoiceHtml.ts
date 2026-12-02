@@ -16,7 +16,7 @@ export function getInvoiceHtml(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob: ${webview.cspSource}; style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource}; script-src 'nonce-${nonce}' ${webview.cspSource}; font-src data: ${webview.cspSource};">
-<title>数电票 XML 预览</title>
+<title>数电发票 XML 预览</title>
 <style nonce="${nonce}">
   :root {
     --fg: var(--vscode-editor-foreground);
@@ -165,7 +165,7 @@ export function getInvoiceHtml(
 <div id="detailView" class="wrap hidden">
   <header class="topbar">
     <div>
-      <div class="eyebrow">数电票 · XML 预览</div>
+      <div class="eyebrow">数电发票 · XML 预览</div>
       <h1 id="invoiceTitle">正在读取发票…</h1>
     </div>
     <span class="badge" id="typeBadge">—</span>

@@ -7,7 +7,7 @@ interface InvoiceMessage {
 }
 
 /**
- * 数电票 XML 的自定义编辑器 Provider。
+ * 数电发票 XML 的自定义编辑器 Provider。
  * 只负责创建 Webview、开启脚本并把 XML 发给 Webview 渲染。
  * 所有操作都在本地进行，不做任何校验或网络请求。
  */

@@ -644,7 +644,7 @@ async function render(xml: string): Promise<void> {
   }
   if (doc.documentElement.localName !== 'EInvoice') {
     if (errorBox) {
-      errorBox.textContent = '该 XML 不是数电票（EInvoice）文档，仅展示原始内容。';
+      errorBox.textContent = '该 XML 不是数电发票（EInvoice）文档，仅展示原始内容。';
       errorBox.classList.remove('hidden');
     }
     return;
